@@ -148,13 +148,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> Unit) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    var showServices by rememberSaveable { mutableStateOf(false) }
+    var toolsScreen by rememberSaveable { mutableStateOf<String?>(null) }
     val heatingScroll = rememberScrollState()
     val lightsScroll = rememberScrollState()
     val socketsScroll = rememberScrollState()
     val servicesScroll = rememberScrollState()
+    val batteriesScroll = rememberScrollState()
     val snackbar = remember { SnackbarHostState() }
-    val message = if (showServices) null else when (selected) {
+    val message = if (toolsScreen != null) null else when (selected) {
         0 -> model.heatingFeedback
         1 -> model.lightingFeedback
         else -> null
@@ -163,25 +164,26 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
         if (message != null) snackbar.showSnackbar(message)
     }
     val scroll = when {
-        showServices -> servicesScroll
+        toolsScreen == "Batteries" -> batteriesScroll
+        toolsScreen == "Services" -> servicesScroll
         selected == 0 -> heatingScroll
         selected == 1 -> lightsScroll
         else -> socketsScroll
     }
 
-    BackHandler(enabled = showServices) { showServices = false }
+    BackHandler(enabled = toolsScreen != null) { toolsScreen = null }
     Surface(Modifier.fillMaxSize(), color = Screen, contentColor = Ink) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 740.dp
             Column(Modifier.widthIn(max = 920.dp).fillMaxSize()) {
-                if (showServices) {
+                if (toolsScreen != null) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(onClick = { showServices = false }) { Text("Back") }
-                        Text("Services", style = MaterialTheme.typography.titleLarge)
+                        TextButton(onClick = { toolsScreen = null }) { Text("Back") }
+                        Text(toolsScreen.orEmpty(), style = MaterialTheme.typography.titleLarge)
                     }
                 } else {
                     PrimaryTabRow(selectedTabIndex = selected, containerColor = Screen) {
@@ -200,7 +202,8 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                         Button(onClick = onEnable) { Text("Allow local network") }
                     }
                     when {
-                        showServices -> ServicesPreview(model)
+                        toolsScreen == "Services" -> ServicesPreview(model)
+                        toolsScreen == "Batteries" -> BatteriesPreview()
                         selected == 0 -> HeatingRooms(model, wide)
                         selected == 1 -> LightingScreen(model)
                         else -> SocketsScreen(model)
@@ -211,8 +214,9 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ServerStatus(model, allowed, Modifier.weight(1f))
-                    if (BuildConfig.DEBUG && !showServices) {
-                        TextButton(onClick = { showServices = true }) { Text("Services") }
+                    if (BuildConfig.DEBUG && toolsScreen == null) {
+                        TextButton(onClick = { toolsScreen = "Batteries" }) { Text("Batteries") }
+                        TextButton(onClick = { toolsScreen = "Services" }) { Text("Services") }
                     }
                 }
             }

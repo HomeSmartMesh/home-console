@@ -42,12 +42,12 @@ private val ControlText = Color(0xFF40544A)
 internal fun HeatingAway(model: DashboardModel) {
     val away = model.snapshot?.heatingAway ?: return
     val pending = model.heatingPending
-    val label = if (pending != null && pending.roomId == null) "Setting Away…" else "Away · ${temperatureLabel(away.targetC)}"
+    val label = if (pending != null && pending.roomId == null) "Setting Away…" else "Away ${temperatureLabel(away.targetC)}"
     Button(
         onClick = { model.setHeating(null, away.targetC) },
         enabled = model.current && away.writable && pending == null,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF293F35)),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244C73)),
         shape = RoundedCornerShape(14.dp),
     ) {
         ControlPictogram("M4 20V4H15V20 M2 20H17 M8 12H21 M18 9L21 12L18 15",

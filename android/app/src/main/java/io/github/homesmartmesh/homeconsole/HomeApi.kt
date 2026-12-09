@@ -27,11 +27,14 @@ internal data class DeviceLight(
     val available: Boolean,
 )
 
+internal data class LightGroup(val id: String, val name: String, val lights: List<DeviceLight>)
+
 internal data class LightRoom(
     val id: String,
     val name: String,
     val lights: List<DeviceLight>,
     val controllable: Boolean = true,
+    val groups: List<LightGroup> = emptyList(),
     val on: Boolean? = lights.filter { it.available && it.on.fresh }.mapNotNull { it.on.value }
         .takeIf { it.isNotEmpty() }?.any { it },
 )
@@ -93,8 +96,17 @@ internal class HomeApi(url: String) {
             List(lighting.length()) { index ->
                 val room = lighting.getJSONObject(index)
                 val lights = room.lights("lights")
+                val groups = room.optJSONArray("groups")?.let { groups ->
+                    val members = lights.associateBy { it.id }
+                    List(groups.length()) { index ->
+                        val group = groups.getJSONObject(index)
+                        val ids = group.getJSONArray("lightIds")
+                        LightGroup(group.getString("id"), group.getString("name"),
+                            (0 until ids.length()).mapNotNull { members[ids.getString(it)] })
+                    }
+                }.orEmpty()
                 val parsed = LightRoom(room.getString("id"), room.getString("name"), lights,
-                    room.optBoolean("controllable", true))
+                    controllable = room.optBoolean("controllable", true), groups = groups)
                 if (room.has("on")) parsed.copy(on = room.opt("on") as? Boolean) else parsed
             }
         } else {

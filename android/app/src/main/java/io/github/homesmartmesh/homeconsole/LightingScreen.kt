@@ -1,5 +1,6 @@
 package io.github.homesmartmesh.homeconsole
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,126 +88,206 @@ internal fun LightingScreen(model: DashboardModel) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (maxWidth >= 740.dp) 3 else 2
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            rooms.chunked(columns).forEach { group ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    group.forEach { room ->
-                        RoomTile(room, model, enabled, expandedId == room.id, Modifier.weight(1f)) {
-                            expandedId = if (expandedId == room.id) null else room.id
+            val index = rooms.indexOfFirst { it.id == expandedId }
+            val before = if (index < 0) rooms else rooms.take(index)
+            before.chunked(columns).forEach { group -> RoomTiles(group, columns, model) { expandedId = it } }
+            if (index >= 0) {
+                ExpandedRoom(rooms[index], model) { expandedId = null }
+                rooms.drop(index + 1).chunked(columns).forEach { group ->
+                    RoomTiles(group, columns, model) { expandedId = it }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomTiles(rooms: List<LightRoom>, columns: Int, model: DashboardModel, expand: (String) -> Unit) {
+    if (rooms.isEmpty()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        rooms.forEach { room ->
+            Card(Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 55.dp)
+                            .semantics { stateDescription = "Collapsed" }
+                            .clickable(role = Role.Button, onClickLabel = "Show room lights") { expand(room.id) },
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            RoomPictogram(room.id)
+                            ExpandMark(false)
                         }
+                        Text(room.name, style = MaterialTheme.typography.titleSmall)
                     }
-                    repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        LightAge(room.lights.map { it.on }, model, Modifier.weight(1f))
+                        RoomPower(room, model)
+                    }
                 }
-                group.firstOrNull { it.id == expandedId }?.let { RoomLights(it, model, enabled) }
             }
         }
+        repeat(columns - rooms.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
 @Composable
-private fun RoomTile(
-    room: LightRoom,
-    model: DashboardModel,
-    enabled: Boolean,
-    expanded: Boolean,
-    modifier: Modifier,
-    toggleDetails: () -> Unit,
-) {
-    val on = room.on == true && model.current
-    val readings = room.lights.map { it.on }
-    Card(modifier, shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp)) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 55.dp)
-                    .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                    .clickable(role = Role.Button, onClickLabel = "${if (expanded) "Hide" else "Show"} room lights",
-                        onClick = toggleDetails),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    RoomPictogram(room.id)
-                    Text(if (expanded) "−" else "+", color = SecondaryText,
-                        modifier = Modifier.semantics { hideFromAccessibility() })
-                }
-                Text(room.name, style = MaterialTheme.typography.titleSmall)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                LightAge(readings, model, Modifier.weight(1f))
-                if (room.controllable) {
-                    Switch(checked = on, onCheckedChange = {
-                        model.changeLighting("room", room.id, "on", it, room.name)
-                    }, enabled = enabled && room.lights.any { it.writable },
-                        modifier = Modifier.semantics { contentDescription = "Switch ${room.name} lights" })
-                } else {
-                    Text(lightStatus(room.on.takeIf { model.current }), Modifier.padding(vertical = 12.dp),
-                        color = SecondaryText, style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RoomLights(room: LightRoom, model: DashboardModel, enabled: Boolean) {
+private fun ExpandedRoom(room: LightRoom, model: DashboardModel, collapse: () -> Unit) {
     val requester = remember(room.id) { BringIntoViewRequester() }
     LaunchedEffect(room.id) {
         withFrameNanos { }
         requester.bringIntoView()
     }
-    val dimmable = room.lights.filter { it.dimmable && it.available }
-    val levels = dimmable.filter { it.on.value == true }.mapNotNull { it.brightness.value }
-        .ifEmpty { dimmable.mapNotNull { it.brightness.value } }
     Card(Modifier.fillMaxWidth().bringIntoViewRequester(requester), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
-            Text(room.name, Modifier.padding(start = 3.dp, top = 3.dp), style = MaterialTheme.typography.titleMedium)
-            if (room.controllable && levels.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Room brightness", Modifier.weight(0.39f), style = MaterialTheme.typography.labelMedium)
-                    Brightness("Room brightness", levels.average().roundToInt(),
-                        enabled && dimmable.any { it.writable }, Modifier.weight(0.61f)) {
-                        model.changeLighting("room", room.id, "brightness", it, "${room.name} brightness")
+        border = BorderStroke(1.dp, Color(0xFF92AA9A)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF1E9))) {
+        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .semantics { stateDescription = "Expanded" }
+                    .clickable(role = Role.Button, onClickLabel = "Hide room lights", onClick = collapse),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RoomPictogram(room.id)
+                Text(room.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                ExpandMark(true)
+            }
+            RoomPower(room, model)
+        }
+        HorizontalDivider(color = Color(0xFFB8CCBE))
+        Column(Modifier.fillMaxWidth().background(SurfaceColor).padding(horizontal = 10.dp, vertical = 7.dp)) {
+            if (room.groups.isEmpty()) {
+                if (room.controllable) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Room brightness", Modifier.weight(0.39f), style = MaterialTheme.typography.labelMedium)
+                        ScopedBrightness("room", room.id, "Room brightness", room.lights, model, Modifier.weight(0.61f))
                     }
                 }
-            }
-            room.lights.forEach { light ->
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(0.43f)) {
-                        Text(light.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis)
-                        LightAge(listOf(light.on), model)
-                    }
-                    val level = light.brightness.value
-                    if (room.controllable && light.dimmable && level != null && light.available) {
-                        Brightness("${light.name} brightness", level, enabled && light.writable, Modifier.weight(0.57f)) {
-                            model.changeLighting("light", light.id, "brightness", it, "${light.name} brightness")
+                LightRows(room.lights, room.controllable, model)
+            } else {
+                var openGroup by rememberSaveable(room.id) { mutableStateOf<String?>(null) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    room.groups.forEach { group ->
+                        LightGroupTile(group, model, openGroup == group.id) {
+                            openGroup = if (openGroup == group.id) null else group.id
                         }
-                    } else if (light.available && room.controllable) {
-                        Spacer(Modifier.weight(0.57f))
-                    } else {
-                        Text(lightStatus(light.on.value.takeIf { model.current && light.available && light.on.fresh }),
-                            Modifier.weight(0.57f), color = SecondaryText, style = MaterialTheme.typography.labelMedium)
                     }
-                    if (room.controllable) {
-                        Switch(checked = model.current && light.available && light.on.value == true, onCheckedChange = {
-                            model.changeLighting("light", light.id, "on", it, light.name)
-                        }, enabled = enabled && light.writable,
-                            modifier = Modifier.semantics { contentDescription = "Switch ${light.name}" })
-                    }
+                }
+                val grouped = room.groups.flatMap { it.lights }.map { it.id }.toSet()
+                LightRows(room.lights.filterNot { it.id in grouped }, room.controllable, model)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomPower(room: LightRoom, model: DashboardModel) {
+    if (room.controllable) {
+        LightSwitch(room.name, room.on == true, room.lights.any { it.writable }, model) {
+            model.changeLighting("room", room.id, "on", it, room.name)
+        }
+    } else {
+        Text(lightStatus(room.on.takeIf { model.current }), color = SecondaryText, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun ExpandMark(expanded: Boolean) {
+    Text(if (expanded) "−" else "+", color = SecondaryText,
+        modifier = Modifier.semantics { hideFromAccessibility() })
+}
+
+@Composable
+private fun LightGroupTile(group: LightGroup, model: DashboardModel, expanded: Boolean, toggleDetails: () -> Unit) {
+    val on = group.lights.any { it.available && it.on.fresh && it.on.value == true }
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp),
+        border = BorderStroke(1.dp, if (expanded) Color(0xFF92AA9A) else Color(0xFFDCE4DB)),
+        colors = CardDefaults.cardColors(containerColor = if (expanded) Color(0xFFEAF1E9) else SurfaceColor)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier.weight(0.46f).heightIn(min = 48.dp)
+                    .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                    .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide ${group.name} lights"
+                        else "Show ${group.name} lights", onClick = toggleDetails),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(group.name, style = MaterialTheme.typography.titleSmall)
+                    ExpandMark(expanded)
+                }
+                LightAge(group.lights.map { it.on }, model)
+            }
+            ScopedBrightness("group", group.id, "${group.name} brightness", group.lights, model, Modifier.weight(0.54f))
+            LightSwitch(group.name, on, group.lights.any { it.writable }, model) {
+                model.changeLighting("group", group.id, "on", it, group.name)
+            }
+        }
+        if (expanded) {
+            Column(Modifier.fillMaxWidth().background(SurfaceColor).padding(horizontal = 7.dp)) {
+                LightRows(group.lights, true, model)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScopedBrightness(
+    scope: String, id: String, label: String, lights: List<DeviceLight>, model: DashboardModel, modifier: Modifier,
+) {
+    val dimmable = lights.filter { it.available && it.dimmable && it.brightness.value != null }
+    if (dimmable.isEmpty()) {
+        Spacer(modifier)
+        return
+    }
+    val levels = dimmable.filter { it.on.value == true && it.on.fresh }.mapNotNull { it.brightness.value }
+    val activeLevel = levels.takeIf { model.current && it.isNotEmpty() }?.average()?.roundToInt()
+    Brightness(label, activeLevel, model.current, model.current && dimmable.any { it.writable }, modifier) {
+        model.changeLighting(scope, id, "brightness", it, label)
+    }
+}
+
+@Composable
+private fun LightRows(lights: List<DeviceLight>, controllable: Boolean, model: DashboardModel) {
+    lights.forEach { light ->
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(0.43f)) {
+                Text(light.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis)
+                LightAge(listOf(light.on), model)
+            }
+            if (light.available && controllable) {
+                ScopedBrightness("light", light.id, "${light.name} brightness", listOf(light), model, Modifier.weight(0.57f))
+            } else {
+                Text(lightStatus(light.on.value.takeIf { model.current && light.available && light.on.fresh }),
+                    Modifier.weight(0.57f), color = SecondaryText, style = MaterialTheme.typography.labelMedium)
+            }
+            if (controllable) {
+                LightSwitch(light.name, light.available && light.on.value == true, light.writable, model) {
+                    model.changeLighting("light", light.id, "on", it, light.name)
                 }
             }
         }
     }
 }
 
+@Composable
+private fun LightSwitch(name: String, on: Boolean, writable: Boolean, model: DashboardModel, change: (Boolean) -> Unit) {
+    Switch(checked = model.current && on, onCheckedChange = change, enabled = model.current && writable,
+        modifier = Modifier.semantics { contentDescription = "Switch $name lights" })
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Brightness(label: String, value: Int, enabled: Boolean, modifier: Modifier, commit: (Int) -> Unit) {
+private fun Brightness(label: String, value: Int?, current: Boolean, enabled: Boolean, modifier: Modifier, commit: (Int) -> Unit) {
     var draft by rememberSaveable(label) { mutableStateOf<Float?>(null) }
-    val shown = draft ?: value.toFloat()
+    val shown = draft ?: (value ?: 1).toFloat()
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val colors = SliderDefaults.colors(inactiveTrackColor = Color(0xFFDCE4DB))
         Slider(
@@ -224,7 +305,12 @@ private fun Brightness(label: String, value: Int, enabled: Boolean, modifier: Mo
                 colors = colors, enabled = enabled, drawStopIndicator = null, thumbTrackGapSize = 2.dp) },
             modifier = Modifier.weight(1f).semantics { contentDescription = label },
         )
-        Text("${shown.roundToInt()}%", Modifier.padding(start = 3.dp), color = SecondaryText,
+        val level = when {
+            !current -> "—"
+            draft == null && value == null -> "Off"
+            else -> "${shown.roundToInt()}%"
+        }
+        Text(level, Modifier.padding(start = 3.dp), color = SecondaryText,
             style = MaterialTheme.typography.labelSmall)
     }
 }
