@@ -29,11 +29,19 @@ Run an independent Home Automation service on Silent. The proposed owner is [Hom
 
 Astro's Node adapter can serve normal HTTP API routes. Independent deployment is chosen so state ingestion, storage, and the Android API have their own lifecycle. [Astro Node adapter](https://docs.astro.build/en/guides/integrations-guide/node/)
 
-## Ingress and authentication
+## Ingress and access
 
 Propose one LAN HTTPS origin. Route the web UI to Astro and a dedicated path such as `/api/home/v1/` directly to the new service. Browser requests use relative URLs, so the scheme, host, and port match the web UI. Native Android calls that API directly with its HTTP client. Browser CORS does not apply to that native client. [MDN CORS guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)
 
-Verify hostname resolution and certificate trust from the target phone and browser. The dashboard mentions `silent.home.arpa` and `home.silent.home.arpa`, but neither resolved from the inspection shell. Select and verify the actual hostname during deployment planning. If the LAN uses a private CA, configure narrowly scoped Android trust. Define authorized web and Android access including command permissions, and protect cookie-authenticated writes against cross-site requests. Verify that SSE flushes through the proxy and remains usable with both clients connected. [Android network security configuration](https://developer.android.com/privacy-and-security/security-config)
+Verify hostname resolution and certificate trust from the target phone and browser. The dashboard mentions `silent.home.arpa` and `home.silent.home.arpa`, but neither resolved from the inspection shell. Select and verify the actual hostname during deployment planning. If the LAN uses a private CA, configure narrowly scoped Android trust. Determine which network segments can reach the API, and define the write access policy before enabling commands. Verify that SSE flushes through the proxy and remains usable with both clients connected. [Android network security configuration](https://developer.android.com/privacy-and-security/security-config)
+
+### LAN access options
+
+HTTPS encrypts requests and lets clients verify Silent. Caller authorization is a separate choice. The LAN slice operates without a login. Leave HOME_API_WRITE_TOKEN unset. The backend can optionally require an opaque bearer token on writes via that environment variable. Add client token entry or provisioning before enabling the gate for everyday web and Android use.
+
+- Commission the read-only snapshot and event feed without an app login on the trusted home network. Keep the API on loopback behind LAN-only HTTPS ingress and keep control writes disabled during commissioning.
+- For writes, choose between trusting every reachable device on the household LAN and requiring a revocable credential. If access needs to be limited, prefer a random opaque control token over a JWT or client certificates for this single service. Do not bundle the control token in the app or expose it in the web build.
+- Apply the chosen policy to the migrated commands regardless of client. Verify that superseded Astro routes for the migrated light and heating zone cannot bypass the policy. Keep browser origin checks and setpoint validation in place.
 
 ## Persistence and recovery
 
@@ -69,4 +77,6 @@ Use the same request ID for transport retries so the server can deduplicate with
 
 ## Implementation record
 
-See the [deployment and version record](../../../../deployment.md) for the backend and web commits, test results, runtime configuration, and remaining commissioning checks. The current backend sends complete snapshots over SSE, including on reconnect. Each snapshot contains last-known values, freshness flags, and caller-scoped command outcome data.
+See the [deployment and version record](../../../../specification/deployment.md) for the backend and web commits, test results, runtime configuration, and remaining commissioning checks. The current backend sends complete snapshots over SSE, including on reconnect. Each snapshot contains last-known values, freshness flags, and caller-scoped command outcome data.
+
+See the [cross-service architecture](../../../../specification/architecture.md) for the long-lived Hue, heating, and app boundaries.

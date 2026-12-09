@@ -18,11 +18,13 @@ These are local Git commits. Obtain the revised checkouts or transfer the exact 
 
 ## Commissioning sequence
 
-1. Prepare trusted LAN HTTPS, choose the final hostname, and verify it on the target phone. The checked-in Nginx template serves the Astro UI and `/api/home/v1/` at the same origin. Provision the TLS private key, the HTTP authentication password file, and optional MQTT credentials outside Git. Set `HOME_API_ORIGIN` to the actual origin.
+1. Prepare trusted LAN HTTPS, choose the final hostname, and verify it on the target phone. Serve the Astro UI and `/api/home/v1/` at the same HTTPS origin. The updated Nginx example uses the [LAN-open access policy](../plans/2026-12/09/light-and-heating/plan.md#ingress-and-access). Leave HOME_API_WRITE_TOKEN unset for the first installation. Provision the TLS private key and optional MQTT credentials outside Git. Set `HOME_API_ORIGIN` to the actual origin.
 2. Commission `home-automation-api.service` in read-only mode. The service uses MQTT on loopback port 1883 and HTTP on loopback port 8077. Compare fresh observations for Poster Light and the living room against the existing UI. Capture the normal thermostat and window-interlock behavior.
 3. Before enabling shared writes, run Astro with `HOME_AUTOMATION_SHARED=1`. Its two legacy write paths then return 410. Set `HOME_CONTROL_BIND_HOST=127.0.0.1` once ingress handles web traffic. Test a single light and heating command, concurrent streams, browser origin, and Android reopening while Astro is offline. Roll back by disabling backend writes before restoring the original Astro flag.
-4. Restore the Thread RCP separately. On Silent, `/dev/ttyACM0` was absent and the sole serial adapter was the Zigbee coordinator. Changing the agent requires the intended RCP and administrator access. The Thread recovery instructions include a systemd condition to avoid repeated starts when the configured radio path is absent.
-
 A brief read-only shadow run against the production broker connected successfully. The light and heating target appeared as last-known values, and no ambient temperature arrived during the sample. Both controls stayed non-writable. Commissioning still needs fresh feedback for both controls and the ambient sensor.
 
 No persistent service on Silent was changed during the isolated smoke. Live HTTPS, actual device writes, and the window interlock remain commissioning checks.
+
+## Parked Thread radio recovery
+
+The Thread RCP is a separate follow-up. Resume when USB device identity and addressing can be checked. On Silent, `/dev/ttyACM0` was absent and the sole serial adapter was the Zigbee coordinator. Changing the agent requires the intended RCP and administrator access. The Thread recovery instructions include a systemd condition to avoid repeated starts when the configured radio path is absent.

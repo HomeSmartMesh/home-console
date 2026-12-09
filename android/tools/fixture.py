@@ -1,75 +1,58 @@
-"""Loopback-only thermostat fixture for the Android debug build."""
+"""Loopback-only read fixtures for the Heating and Lights screens."""
 
 import json
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Lock
 
 
-MINIMUM, MAXIMUM = 5, 27
-TARGET = 20.0
-COMMAND = None
-PENDING = None
-LOCK = Lock()
+STARTED = int(time.time())
+
+
+def reading(value, timestamp=STARTED, source="device", fresh=True):
+    return {"value": value, "observedAt": timestamp, "timestampSource": source, "fresh": fresh}
 
 
 def snapshot():
-    global TARGET, PENDING, COMMAND
-    with LOCK:
-        if PENDING and time.monotonic() >= PENDING[1]:
-            TARGET = PENDING[0]
-            PENDING = None
-            COMMAND = {**COMMAND, "status": "confirmed"}
-        return {
-            "brokerConnected": True,
-            "heating": {
-                "id": "livingroom",
-                "temperatureC": {"value": 20.5, "fresh": True},
-                "targetC": {"value": TARGET, "fresh": True},
-                "minC": MINIMUM,
-                "maxC": MAXIMUM,
-                "stepC": 1,
-                "writable": PENDING is None,
-                "command": COMMAND,
-            },
-        }
+    return {
+        "brokerConnected": True,
+        "heating": {
+            "temperatureC": reading(20.5, STARTED - 180),
+            "targetC": reading(21.0),
+            "thermostatC": reading(21.6, STARTED - 120),
+            "mode": reading("auto", STARTED - 120),
+        },
+        "outlets": [
+            {"id": "poster", "name": "Poster Light", "on": reading(True, source="server")},
+            {"id": "sonos-front", "name": "Sonos Front", "on": reading(False, STARTED - 10_800, fresh=False)},
+            {"id": "sonos-rear", "name": "Sonos Rear",
+             "on": reading(None, None, "unknown", fresh=False)},
+        ],
+        "hue": {
+            "configured": True,
+            "reachable": True,
+            "lights": [
+                {"id": "1", "name": "Hallway", "on": reading(True, int(time.time()), "bridge")},
+                {"id": "2", "name": "Living room", "on": reading(False, int(time.time()), "bridge")},
+            ],
+        },
+    }
 
 
 class Fixture(BaseHTTPRequestHandler):
-    def send_json(self, status, data):
+    def do_GET(self):
+        if self.path == "/api/home/v1/health":
+            data = {"brokerConnected": True}
+        elif self.path == "/api/home/v1/state":
+            data = snapshot()
+        else:
+            self.send_error(404)
+            return
         body = json.dumps(data).encode()
-        self.send_response(status)
+        self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
-
-    def do_GET(self):
-        if self.path == "/api/home/v1/health":
-            self.send_json(200, {"brokerConnected": True})
-        elif self.path == "/api/home/v1/state":
-            self.send_json(200, snapshot())
-        else:
-            self.send_error(404)
-
-    def do_POST(self):
-        global COMMAND, PENDING
-        if self.path != "/api/home/v1/commands":
-            self.send_error(404)
-            return
-        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        target = request.get("value")
-        if (request.get("entityId") != "livingroom" or type(target) not in (int, float)
-                or not MINIMUM <= target <= MAXIMUM or int(target) != target):
-            self.send_json(400, {"error": "Unsupported heating target"})
-            return
-        with LOCK:
-            if PENDING is not None:
-                self.send_json(409, {"error": "Waiting for thermostat confirmation"})
-                return
-            COMMAND = {"requestId": request["requestId"], "status": "pending"}
-            PENDING = (target, time.monotonic() + 2.5)
-        self.send_json(202, COMMAND)
 
 
 if __name__ == "__main__":

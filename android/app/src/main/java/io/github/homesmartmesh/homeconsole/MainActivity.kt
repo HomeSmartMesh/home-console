@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -32,24 +31,26 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.lightColorScheme
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -64,19 +65,18 @@ private val Green = Color(0xFF176349)
 private val Panel = Color(0xFFFCFCF7)
 
 class MainActivity : ComponentActivity() {
-    private val model by viewModels<HeatingModel>()
+    private val model by viewModels<DashboardModel>()
     private var allowed by mutableStateOf(false)
     private var observation: Job? = null
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        updateAccess()
-    }
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { updateAccess() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { model.tick() } }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Green, onSurface = Ink)) {
-                HeatingScreen(model, allowed, onEnable = {
+                Dashboard(model, allowed, onEnable = {
                     if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) ||
                         !getPreferences(MODE_PRIVATE).getBoolean("askedForLan", false)
                     ) {
@@ -116,7 +116,9 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HeatingScreen(model: HeatingModel, allowed: Boolean, onEnable: () -> Unit) {
+private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> Unit) {
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    var expandHue by rememberSaveable { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize(), color = Screen, contentColor = Ink) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 740.dp
@@ -125,30 +127,27 @@ private fun HeatingScreen(model: HeatingModel, allowed: Boolean, onEnable: () ->
                     .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Home Console", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    ServerStatus(allowed, model.reachable)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Heating", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
-                    Text("Living room", style = MaterialTheme.typography.bodyLarge, color = Muted)
-                }
+                Text("Home Console", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                ServerStatus(model, allowed)
                 if (!allowed) {
-                    Text("Allow local network access so Home Console can find Silent.", color = Muted)
+                    Text("Allow local network access to reach Silent.", color = Muted)
                     Button(onClick = onEnable) { Text("Allow local network") }
                 }
-                if (wide) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        RoomCard(model, Modifier.weight(1f))
-                        TargetCard(model, Modifier.weight(1f))
-                    }
+                PrimaryTabRow(selectedTabIndex = selected, containerColor = Screen) {
+                    Tab(selected == 0, onClick = { selected = 0 }, text = { Text("Heating") })
+                    Tab(selected == 1, onClick = { selected = 1 }, text = { Text("Lights") })
+                }
+                if (selected == 0) {
+                    Text("Living room", style = MaterialTheme.typography.titleLarge)
+                    DashboardPanels(wide,
+                        left = { modifier -> RoomCard(model, modifier) },
+                        right = { modifier -> HeatingDetails(model, modifier) },
+                    )
                 } else {
-                    RoomCard(model)
-                    TargetCard(model)
+                    DashboardPanels(wide,
+                        left = { modifier -> Outlets(model, modifier) },
+                        right = { modifier -> HueLights(model, expandHue, { expandHue = !expandHue }, modifier) },
+                    )
                 }
             }
         }
@@ -156,27 +155,51 @@ private fun HeatingScreen(model: HeatingModel, allowed: Boolean, onEnable: () ->
 }
 
 @Composable
-private fun ServerStatus(allowed: Boolean, reachable: Boolean?) {
-    val label = when {
-        !allowed -> "Access needed"
-        reachable == true -> "Silent online"
-        reachable == false -> "Silent unavailable"
-        else -> "Checking Silent"
-    }
-    val color = if (allowed && reachable == true) Green else Muted
-    Row(
-        Modifier.background(if (color == Green) Color(0xFFE0EEE5) else Color(0xFFE7E8DE), CircleShape)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(7.dp).background(color, CircleShape))
-        Text(label, color = color, style = MaterialTheme.typography.labelLarge)
+private fun DashboardPanels(
+    wide: Boolean,
+    left: @Composable (Modifier) -> Unit,
+    right: @Composable (Modifier) -> Unit,
+) {
+    if (wide) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            left(Modifier.weight(1f))
+            right(Modifier.weight(1f))
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            left(Modifier)
+            right(Modifier)
+        }
     }
 }
 
 @Composable
-private fun RoomCard(model: HeatingModel, modifier: Modifier = Modifier) {
+private fun ServerStatus(model: DashboardModel, allowed: Boolean) {
+    val recent = model.reachable == true && isRecent(model.checkedAt, model.now)
+    val label = when {
+        !allowed -> "Access needed"
+        recent -> "Silent online"
+        model.reachable == false -> "Silent unavailable"
+        else -> "Checking Silent"
+    }
+    Row(
+        Modifier.background(if (recent && allowed) Color(0xFFE0EEE5) else Color(0xFFE7E8DE), CircleShape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Dot(recent && allowed)
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        if (allowed && model.checkedAt != null) {
+            val prefix = if (recent) "Checked" else "Last reached"
+            Text("$prefix · ${age(model.checkedAt, model.now)}", color = Muted,
+                style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun RoomCard(model: DashboardModel, modifier: Modifier) {
     val room = model.snapshot?.room
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
@@ -184,70 +207,106 @@ private fun RoomCard(model: HeatingModel, modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Room temperature", style = MaterialTheme.typography.titleMedium)
-            Text(room?.value?.let { degrees(it) } ?: "—", style = MaterialTheme.typography.displayMedium)
-            if (room?.value == null) Text("Waiting for a temperature reading", color = Muted)
-            else if (!model.current || !room.fresh) Text("Last known reading", color = Muted)
+            Text(room?.value?.let(::degrees) ?: "—", style = MaterialTheme.typography.displayMedium)
+            Freshness(room, model.now, model.current)
         }
     }
 }
 
 @Composable
-private fun TargetCard(model: HeatingModel, modifier: Modifier = Modifier) {
+private fun HeatingDetails(model: DashboardModel, modifier: Modifier) {
     val snapshot = model.snapshot
-    val selected = model.selected
+    PanelCard("Thermostat", modifier) {
+        ReadingRow("Target temperature", snapshot?.target, model, ::degrees)
+        HorizontalDivider()
+        ReadingRow("Thermostat sensor", snapshot?.thermostat, model, ::degrees)
+        HorizontalDivider()
+        ReadingRow("Mode", snapshot?.mode, model) { it.replaceFirstChar(Char::uppercaseChar) }
+    }
+}
+
+@Composable
+private fun Outlets(model: DashboardModel, modifier: Modifier) {
+    PanelCard("Outlets", modifier) {
+        val outlets = model.snapshot?.outlets.orEmpty()
+        if (outlets.isEmpty()) Text("Waiting for outlet readings", color = Muted)
+        outlets.forEachIndexed { index, light ->
+            if (index > 0) HorizontalDivider()
+            ReadingRow(light.name, light.on, model, ::powerLabel)
+        }
+    }
+}
+
+@Composable
+private fun HueLights(model: DashboardModel, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier) {
+    val snapshot = model.snapshot
+    val lights = snapshot?.hueLights.orEmpty()
+    PanelCard("Hue lights", modifier) {
+        if (snapshot?.hueReachable == false) Text("Hue bridge unavailable", color = Muted)
+        if (lights.isEmpty()) Text("Waiting for Hue readings", color = Muted)
+        (if (expanded) lights else lights.take(3)).forEachIndexed { index, light ->
+            if (index > 0) HorizontalDivider()
+            ReadingRow(light.name, light.on, model, ::powerLabel)
+        }
+        if (lights.size > 3) {
+            TextButton(onClick = onToggle) { Text(if (expanded) "Show fewer" else "Show all ${lights.size} lights") }
+        }
+    }
+}
+
+@Composable
+private fun PanelCard(title: String, modifier: Modifier, content: @Composable () -> Unit) {
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = Panel, contentColor = Ink),
     ) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Target temperature", style = MaterialTheme.typography.titleLarge)
-            val reported = snapshot?.target
-            if (reported?.value != null) {
-                Text(
-                    (if (reported.fresh && model.current) "Reported: " else "Last known: ") + degrees(reported.value),
-                    color = Muted,
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedButton(
-                    onClick = { model.adjust(-1) },
-                    enabled = model.canAdjust && selected != null && selected > (snapshot?.minimum ?: selected),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                        .semantics { contentDescription = "Lower target" },
-                ) { Text("−") }
-                Text(selected?.let { degrees(it) } ?: "—", style = MaterialTheme.typography.headlineMedium)
-                OutlinedButton(
-                    onClick = { model.adjust(1) },
-                    enabled = model.canAdjust && selected != null && selected < (snapshot?.maximum ?: selected),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                        .semantics { contentDescription = "Raise target" },
-                ) { Text("+") }
-            }
-            Button(
-                onClick = model::applyTarget, enabled = model.canApply,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text("Apply target") }
-            val message = model.error ?: when {
-                model.submitting -> "Sending target…"
-                model.pending -> "Waiting for thermostat confirmation"
-                !model.current -> "Controls available when readings refresh"
-                snapshot?.target?.fresh != true || snapshot.room.fresh != true ->
-                    "Waiting for fresh thermostat and room readings"
-                snapshot.command?.status == "confirmed" -> "Target confirmed"
-                snapshot.command?.status == "timed_out" -> "Thermostat confirmation timed out"
-                snapshot.command?.status == "unresolved" -> "Check the reported target"
-                !snapshot.writable -> "Heating controls are read only"
-                else -> null
-            }
-            if (message != null) {
-                Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted)
-            }
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            content()
         }
     }
 }
 
+@Composable
+private fun <T> ReadingRow(label: String, reading: Reading<T>?, model: DashboardModel, render: (T) -> String) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(reading?.value?.let(render) ?: "—", style = MaterialTheme.typography.titleMedium)
+        }
+        Freshness(reading, model.now, model.current)
+    }
+}
+
+@Composable
+private fun Freshness(reading: Reading<*>?, now: Long, current: Boolean) {
+    val known = reading?.value != null
+    val verified = known && current && reading?.fresh == true
+    val recent = isFreshReading(reading, now, current)
+    val timing = if (known) age(reading?.observedAt, now) else "No reading yet"
+    val source = when (reading?.source) {
+        "device" -> "Device report"
+        "server" -> "Server received"
+        "bridge" -> "Bridge checked"
+        else -> null
+    }
+    val status = when {
+        recent -> "Fresh"
+        known && !verified -> "Last known"
+        else -> null
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Dot(recent)
+        Text(listOfNotNull(status, timing, source).joinToString(" · "), color = Muted,
+            style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun Dot(green: Boolean) {
+    Box(Modifier.size(8.dp).background(if (green) Green else Color(0xFF767D72), CircleShape))
+}
+
 private fun degrees(value: Double): String = String.format(Locale.getDefault(), "%.1f °C", value)
+
+private fun powerLabel(on: Boolean) = if (on) "On" else "Off"

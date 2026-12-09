@@ -7,22 +7,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-internal data class Reading(val value: Double?, val fresh: Boolean)
-
-internal data class CommandOutcome(val requestId: String, val status: String)
-
-internal data class HeatingSnapshot(
-    val id: String,
-    val room: Reading,
-    val target: Reading,
-    val minimum: Double,
-    val maximum: Double,
-    val step: Double,
-    val writable: Boolean,
-    val command: CommandOutcome?,
+internal data class Reading<T>(
+    val value: T?,
+    val fresh: Boolean = false,
+    val observedAt: Long? = null,
+    val source: String? = null,
 )
 
-internal class ApiFailure(message: String) : IOException(message)
+internal data class DeviceLight(val id: String, val name: String, val on: Reading<Boolean>)
+
+internal data class DashboardSnapshot(
+    val room: Reading<Double>,
+    val target: Reading<Double>,
+    val thermostat: Reading<Double>,
+    val mode: Reading<String>,
+    val outlets: List<DeviceLight>,
+    val hueReachable: Boolean?,
+    val hueLights: List<DeviceLight>,
+)
 
 internal class HomeApi(url: String) {
     val origin = URI(url)
@@ -40,65 +42,53 @@ internal class HomeApi(url: String) {
         request("health").getBoolean("brokerConnected")
     }
 
-    suspend fun snapshot(): HeatingSnapshot {
-        val heating = request("state").getJSONObject("heating")
-        return HeatingSnapshot(
-            id = heating.getString("id"),
-            room = heating.reading("temperatureC"),
-            target = heating.reading("targetC"),
-            minimum = heating.getDouble("minC"),
-            maximum = heating.getDouble("maxC"),
-            step = heating.getDouble("stepC"),
-            writable = heating.getBoolean("writable"),
-            command = heating.optJSONObject("command")?.outcome(),
+    suspend fun snapshot(): DashboardSnapshot {
+        val snapshot = request("state")
+        val heating = snapshot.getJSONObject("heating")
+        val hue = snapshot.optJSONObject("hue")
+        return DashboardSnapshot(
+            room = heating.reading("temperatureC") { getDouble("value") },
+            target = heating.reading("targetC") { getDouble("value") },
+            thermostat = heating.reading("thermostatC") { getDouble("value") },
+            mode = heating.reading("mode") { getString("value") },
+            outlets = snapshot.lights("outlets"),
+            hueReachable = if (hue?.optBoolean("configured") == true) hue.getBoolean("reachable") else null,
+            hueLights = hue?.lights("lights").orEmpty(),
         )
     }
 
-    suspend fun setTarget(requestId: String, zone: String, value: Double): CommandOutcome =
-        request("commands", JSONObject()
-            .put("requestId", requestId)
-            .put("entityId", zone)
-            .put("value", value)).outcome()
-
-    private suspend fun request(route: String, body: JSONObject? = null): JSONObject =
-        withContext(Dispatchers.IO) {
-            val connection = (origin.resolve("/api/home/v1/$route").toURL()
-                .openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3_000
-                readTimeout = 4_000
-                instanceFollowRedirects = false
-                setRequestProperty("Accept", "application/json")
-            }
-            try {
-                if (body != null) {
-                    val payload = body.toString().encodeToByteArray()
-                    connection.requestMethod = "POST"
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    connection.setFixedLengthStreamingMode(payload.size)
-                    connection.outputStream.use { it.write(payload) }
-                }
-                val status = connection.responseCode
-                if (status !in 200..299) {
-                    val error = connection.errorStream?.bufferedReader()?.use { it.readText() }
-                    val detail = error?.let {
-                        runCatching { JSONObject(it).getString("error") }.getOrNull()
-                    }
-                    throw ApiFailure(detail ?: "Silent returned HTTP $status")
-                }
-                connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            } finally {
-                connection.disconnect()
-            }
+    private suspend fun request(route: String): JSONObject = withContext(Dispatchers.IO) {
+        val connection = (origin.resolve("/api/home/v1/$route").toURL()
+            .openConnection() as HttpURLConnection).apply {
+            connectTimeout = 3_000
+            readTimeout = 4_000
+            instanceFollowRedirects = false
+            setRequestProperty("Accept", "application/json")
         }
+        try {
+            val status = connection.responseCode
+            if (status != 200) throw IOException("Silent returned HTTP $status")
+            connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+        } finally {
+            connection.disconnect()
+        }
+    }
 }
 
-private fun JSONObject.reading(field: String): Reading {
-    val reading = getJSONObject(field)
+private fun <T> JSONObject.reading(field: String, value: JSONObject.() -> T): Reading<T> {
+    val reading = optJSONObject(field) ?: return Reading(null)
     return Reading(
-        if (reading.isNull("value")) null else reading.getDouble("value"),
-        reading.getBoolean("fresh"),
+        value = if (reading.isNull("value")) null else reading.value(),
+        fresh = reading.optBoolean("fresh"),
+        observedAt = if (reading.isNull("observedAt")) null else reading.getDouble("observedAt").toLong(),
+        source = reading.optString("timestampSource").takeIf { it.isNotEmpty() },
     )
 }
 
-private fun JSONObject.outcome() = CommandOutcome(getString("requestId"), getString("status"))
+private fun JSONObject.lights(field: String): List<DeviceLight> {
+    val array = optJSONArray(field) ?: return emptyList()
+    return List(array.length()) { index ->
+        val item = array.getJSONObject(index)
+        DeviceLight(item.getString("id"), item.getString("name"), item.reading("on") { getBoolean("value") })
+    }
+}

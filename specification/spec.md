@@ -21,6 +21,16 @@ Give the Android user one place to find the apps on Silent, perform frequent hom
 | HC-09 | While in the foreground, Android renders server snapshots and complete replacement records. It uses no background service, direct MQTT subscription, or message replay for light and heating state. |
 | HC-10 | Web and Android consume the same authoritative state and command outcomes. A web client, Android client, or external automation can change the state seen by both UIs. |
 
+## Device integration
+
+Start with the living-room thermostat and its existing Home Automation command and feedback path. The shared API owns accepted targets, device confirmations, and command outcomes. Android shows a draft until the user applies it and keeps that draft separate from the reported target.
+
+Poster Light and the Sonos-related controls can follow using their existing device mappings. Hue will use a native Python integration on Silent with its own supported capabilities, exposed through the shared client API. The existing Hue worker already talks directly to a Hue Bridge through Python. Reuse its ownership boundary when planning simplified Hue controls. [Existing Hue integration](https://github.com/HomeSmartMesh/home-automation/tree/main/py/hue)
+
+## Android platform
+
+See the [Android platform and distribution baseline](android.md) for device support, adaptive layout, permission behavior, and release installation.
+
 ## System boundaries
 
 Home Automation and the deployed services on Silent own automation rules and device state. Home Console owns navigation, presentation, and client-side connection and command feedback. Electro Context links the device, firmware, app, and server owners. Changes to a backend contract require a linked plan with the owning service.
@@ -29,4 +39,4 @@ A dedicated Home Automation backend service on Silent owns state consolidation, 
 
 The backend restores last-known values after a restart with their original observation times. It reports freshness separately from storage and reconciles with current device feedback before reporting recovered state as live. It persists command outcomes and deduplication records, and reconciles ambiguous writes without automatically replaying them.
 
-Android owns presentation, user input, and the foreground connection lifecycle. A reverse proxy can serve the web UI and API under one HTTPS origin and route directly to the backend even when Astro is offline. See the [shared light and heating plan](plans/2026-12/09/light-and-heating/plan.md) for ingress, persistence, and commissioning checks.
+Android owns presentation and user input. The first heating screen checks server health and refreshes state in the foreground with stateless requests. It stops polling in the background and resumes from a fresh snapshot. A reverse proxy can serve the web UI and API under one HTTPS origin and route directly to the backend even when Astro is offline. See the [shared light and heating plan](../plans/2026-12/09/light-and-heating/plan.md) for ingress, persistence, and commissioning checks.
