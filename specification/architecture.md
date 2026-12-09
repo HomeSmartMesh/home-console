@@ -17,11 +17,12 @@ flowchart LR
     MQTT -->|"Window events"| Heat["heat_cut.service"]
     Heat -->|"Existing window rule"| MQTT
     MQTT -->|"Wall switch events"| Hue["hue.service: Python adapter"]
-    API -.->|"Future private service API"| Hue
+    API -.->|"Future private command interface"| Hue
+    API -->|"Native Python reads today"| Bridge
     Hue <--> Bridge["Hue Bridge local API"]
 ```
 
-The heating slice uses `GET /api/home/v1/health`, `GET /api/home/v1/state` and `POST /api/home/v1/commands`. The current Android screen polls snapshots while visible, with faster checks while a write is pending. Web can use the existing event feed. Both use the same reported states and command outcomes.
+The read-only Android slices use `GET /api/home/v1/health` and `GET /api/home/v1/state`. The screen refreshes snapshots while visible. The server keeps timestamps and provenance for device reports, service reception, and Hue checks. Web can use the existing event feed. Both use the same reported states and command outcomes.
 
 ## Services and owners
 
@@ -44,6 +45,6 @@ Consider a separate Hue adapter unit only if its lifecycle needs to be independe
 
 ## Silent availability today
 
-The S24+ heating test build was pointed at a temporary HTTPS listener on port 18443. That listener was stopped after the test. Silent currently serves the dashboard and existing Astro app over HTTP. The permanent HTTPS listener and Home Console API service have yet to be installed.
+Silent runs the read-only Home Console API and Caddy HTTPS ingress as enabled user services with lingering. The app uses `https://10.0.0.91:8443`. Astro and the port-80 dashboard keep their existing HTTP listeners. The installed Android build trusts Silent's CA for its IP only.
 
 While visible, the app checks state again about every 12 seconds when idle, with request timeouts adding to that interval if Silent is unreachable. Returning to the app triggers a health check and snapshot immediately. A reachable API with stale thermostat data keeps Silent's online indicator separate from the stale readings. No manual refresh is required. [Heating lifecycle and verification](../plans/2026-12/09/heating-ui/implementation.md)

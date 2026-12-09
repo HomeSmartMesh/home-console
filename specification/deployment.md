@@ -25,6 +25,12 @@ A brief read-only shadow run against the production broker connected successfull
 
 No persistent service on Silent was changed during the isolated smoke. Live HTTPS, actual device writes, and the window interlock remain commissioning checks.
 
+## Persistent LAN ingress
+
+Silent now serves the read-only dashboard API at `https://10.0.0.91:8443` through Caddy 2.11.9 and two enabled user units. The API binds to loopback port 8077. Caddy binds to the LAN IP and accepts API requests from the home subnet only. Existing HTTP apps keep their current ports. Linger was already enabled for the service user, so the services can start without an interactive login.
+
+The public CA root is copied from Silent and scoped to the IP in the Android build. Keep the CA data on Silent across updates. See the Home Automation `home-api/user/` deployment files and `android/tools/prepare_lan_ca.py` for repeatable installation. The deployment has no app login and writes are disabled.
+
 ## Parked Thread radio recovery
 
 The Thread RCP is a separate follow-up. Resume when USB device identity and addressing can be checked. On Silent, `/dev/ttyACM0` was absent and the sole serial adapter was the Zigbee coordinator. Changing the agent requires the intended RCP and administrator access. The Thread recovery instructions include a systemd condition to avoid repeated starts when the configured radio path is absent.
