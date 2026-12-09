@@ -40,11 +40,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.URISyntaxException
 import java.util.Locale
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import org.json.JSONException
 
@@ -105,34 +107,30 @@ class MainActivity : ComponentActivity() {
         val api = session.api
         val lanAllowed = !session.usesLan || Build.VERSION.SDK_INT < 37 ||
             checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
-        LaunchedEffect(api, active, lanAllowed) {
-            if (!active || api == null) return@LaunchedEffect
+        LaunchedEffect(api, active, lanAllowed, session.needsRetry) {
+            if (!active || api == null || session.needsRetry) return@LaunchedEffect
             if (!lanAllowed) {
-                session.status = "Allow local network access to connect to Silent."
-                session.live = false
+                session.fail("Allow local network access to connect to Silent.")
                 return@LaunchedEffect
             }
-            while (true) {
-                session.status = "Connecting"
-                try {
-                    session.show(api.snapshot())
-                    api.updates().collect { session.show(it) }
-                } catch (error: SSLException) {
-                    currentCoroutineContext().ensureActive()
-                    session.live = false
-                    session.status = "Silent’s HTTPS certificate could not be verified."
-                    break
-                } catch (error: IOException) {
-                    currentCoroutineContext().ensureActive()
-                    session.live = false
-                    session.status = error.message ?: "Connection lost"
-                } catch (error: JSONException) {
-                    currentCoroutineContext().ensureActive()
-                    session.live = false
-                    session.status = "Silent returned an unexpected response."
-                    break
-                }
-                delay(2_000)
+            session.status = "Connecting"
+            try {
+                session.show(api.snapshot())
+                api.updates().collect { session.show(it) }
+            } catch (error: IOException) {
+                currentCoroutineContext().ensureActive()
+                session.fail(
+                    when (error) {
+                        is SSLException -> "Silent’s HTTPS certificate could not be verified."
+                        is UnknownHostException -> "Could not resolve Silent’s hostname."
+                        is ConnectException -> "Could not connect to Silent at this address."
+                        is SocketTimeoutException -> "Silent did not respond in time."
+                        else -> error.message ?: "Connection lost."
+                    },
+                )
+            } catch (error: JSONException) {
+                currentCoroutineContext().ensureActive()
+                session.fail("Silent returned an unexpected response.")
             }
         }
 
@@ -144,6 +142,14 @@ class MainActivity : ComponentActivity() {
             ) {
                 Text("Home Console", style = MaterialTheme.typography.headlineLarge)
                 Text(session.status, style = MaterialTheme.typography.bodyLarge)
+                if (api != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (session.needsRetry) {
+                            TextButton(onClick = { session.retry() }) { Text("Retry") }
+                        }
+                        TextButton(onClick = { session.connect(null) }) { Text("Disconnect") }
+                    }
+                }
                 val data = session.snapshot
                 if (wide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -198,10 +204,23 @@ internal class ConsoleSession : ViewModel() {
     var status by mutableStateOf("Disconnected")
     var live by mutableStateOf(false)
     var usesLan by mutableStateOf(false)
+    var needsRetry by mutableStateOf(false)
+        private set
+
+    fun fail(message: String) {
+        live = false
+        status = message
+        needsRetry = true
+    }
+
+    fun retry() {
+        needsRetry = false
+    }
 
     fun connect(api: HomeApi?) {
         this.api = api
         snapshot = null
+        needsRetry = false
         live = false
         status = if (api == null) "Disconnected" else "Connecting"
     }
