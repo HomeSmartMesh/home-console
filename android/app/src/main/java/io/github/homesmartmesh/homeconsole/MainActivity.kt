@@ -144,15 +144,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> Unit) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    var expandHue by rememberSaveable { mutableStateOf(false) }
     var showServices by rememberSaveable { mutableStateOf(false) }
     val heatingScroll = rememberScrollState()
     val lightsScroll = rememberScrollState()
+    val socketsScroll = rememberScrollState()
     val servicesScroll = rememberScrollState()
     val scroll = when {
         showServices -> servicesScroll
         selected == 0 -> heatingScroll
-        else -> lightsScroll
+        selected == 1 -> lightsScroll
+        else -> socketsScroll
     }
 
     BackHandler(enabled = showServices) { showServices = false }
@@ -173,6 +174,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     PrimaryTabRow(selectedTabIndex = selected, containerColor = Screen) {
                         Tab(selected == 0, onClick = { selected = 0 }, text = { Text("Heating") })
                         Tab(selected == 1, onClick = { selected = 1 }, text = { Text("Lights") })
+                        Tab(selected == 2, onClick = { selected = 2 }, text = { Text("Sockets") })
                     }
                 }
                 Column(
@@ -187,10 +189,8 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     when {
                         showServices -> ServicesPreview(model)
                         selected == 0 -> HeatingRooms(model, wide)
-                        else -> DashboardPanels(wide,
-                            left = { modifier -> Outlets(model, modifier) },
-                            right = { modifier -> HueLights(model, expandHue, { expandHue = !expandHue }, modifier) },
-                        )
+                        selected == 1 -> LightingScreen(model)
+                        else -> SocketsScreen(model)
                     }
                 }
                 Row(
@@ -203,25 +203,6 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DashboardPanels(
-    wide: Boolean,
-    left: @Composable (Modifier) -> Unit,
-    right: @Composable (Modifier) -> Unit,
-) {
-    if (wide) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            left(Modifier.weight(1f))
-            right(Modifier.weight(1f))
-        }
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            left(Modifier)
-            right(Modifier)
         }
     }
 }
@@ -414,48 +395,6 @@ private fun TemperatureDirectionIcon(direction: ThermalDirection) {
 }
 
 @Composable
-private fun Outlets(model: DashboardModel, modifier: Modifier) {
-    PanelCard("Outlets", modifier) {
-        val outlets = model.snapshot?.outlets.orEmpty()
-        if (outlets.isEmpty()) Text("Waiting for outlet readings", color = Muted)
-        outlets.forEachIndexed { index, light ->
-            if (index > 0) HorizontalDivider()
-            ReadingRow(light.name, light.on, model, ::powerLabel)
-        }
-    }
-}
-
-@Composable
-private fun HueLights(model: DashboardModel, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier) {
-    val snapshot = model.snapshot
-    val lights = snapshot?.hueLights.orEmpty()
-    PanelCard("Hue lights", modifier) {
-        if (snapshot?.hueReachable == false) Text("Hue bridge unavailable", color = Muted)
-        if (lights.isEmpty()) Text("Waiting for Hue readings", color = Muted)
-        (if (expanded) lights else lights.take(3)).forEachIndexed { index, light ->
-            if (index > 0) HorizontalDivider()
-            ReadingRow(light.name, light.on, model, ::powerLabel)
-        }
-        if (lights.size > 3) {
-            TextButton(onClick = onToggle) { Text(if (expanded) "Show fewer" else "Show all ${lights.size} lights") }
-        }
-    }
-}
-
-@Composable
-private fun PanelCard(title: String, modifier: Modifier, content: @Composable () -> Unit) {
-    Card(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel, contentColor = Ink),
-    ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            content()
-        }
-    }
-}
-
-@Composable
 private fun <T> ReadingRow(
     label: String,
     reading: Reading<T>?,
@@ -502,5 +441,3 @@ private fun Dot(green: Boolean, activeColor: Color = Green) {
 }
 
 private fun degrees(value: Double): String = String.format(Locale.getDefault(), "%.1f °C", value)
-
-private fun powerLabel(on: Boolean) = if (on) "On" else "Off"

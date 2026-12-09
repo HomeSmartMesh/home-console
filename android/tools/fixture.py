@@ -2,6 +2,7 @@
 
 import json
 import time
+from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -24,6 +25,23 @@ def room(room_id, name, measured, target, thermostat):
     }
 
 
+def lamp(entity, name, on, brightness=None):
+    return {
+        "id": entity, "name": name, "on": reading(on),
+        "dimmable": brightness is not None, "writable": True,
+        **({"brightness": reading(brightness)} if brightness is not None else {}),
+    }
+
+
+LIGHTING = [
+    {"id": "livingroom", "name": "Living room",
+     "lights": [lamp("hue:1", "Ceiling", True, 50)]},
+    {"id": "bedroom", "name": "Bedroom",
+     "lights": [lamp("hue:2", "Bed lamp", True, 50), lamp("poster", "Poster Light", True)]},
+]
+LOCK = Lock()
+
+
 def snapshot():
     rooms = [
         room("livingroom", "Living room", 20.5, 21.0, 21.6),
@@ -36,9 +54,11 @@ def snapshot():
         "brokerConnected": True,
         "heating": rooms[0],
         "heatingRooms": rooms,
+        "lightingRooms": LIGHTING,
         "outlets": [
             {"id": "poster", "name": "Poster Light", "on": reading(True, source="server")},
             {"id": "sonos-front", "name": "Sonos Front", "on": reading(False, STARTED - 10_800, fresh=False)},
+            {"id": "pc", "name": "PC", "on": reading(True), "powerW": reading(72.5)},
             {"id": "sonos-rear", "name": "Sonos Rear",
              "on": reading(None, None, "unknown", fresh=False)},
         ],
@@ -58,11 +78,36 @@ class Fixture(BaseHTTPRequestHandler):
         if self.path == "/api/home/v1/health":
             data = {"brokerConnected": True}
         elif self.path == "/api/home/v1/state":
-            data = snapshot()
+            with LOCK:
+                body = json.dumps(snapshot()).encode()
+            return self.respond(body)
         else:
             self.send_error(404)
             return
-        body = json.dumps(data).encode()
+        self.respond(json.dumps(data).encode())
+
+    def do_POST(self):
+        if self.path != "/api/home/v1/lighting/commands":
+            self.send_error(404)
+            return
+        command = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        scope, entity, field, value = (command[key] for key in ("scope", "id", "field", "value"))
+        with LOCK:
+            results = []
+            for room in LIGHTING:
+                for light in room["lights"]:
+                    if not (scope == "all" or (scope == "room" and room["id"] == entity)
+                            or (scope == "light" and light["id"] == entity)):
+                        continue
+                    if field == "brightness" and not light["dimmable"]:
+                        continue
+                    light[field] = reading(value, int(time.time()))
+                    if field == "brightness":
+                        light["on"] = reading(True, int(time.time()))
+                    results.append({"id": light["id"], "status": "confirmed"})
+        self.respond(json.dumps({"results": results}).encode())
+
+    def respond(self, body):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

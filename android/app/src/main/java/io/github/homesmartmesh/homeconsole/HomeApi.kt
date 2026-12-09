@@ -15,7 +15,17 @@ internal data class Reading<T>(
     val source: String? = null,
 )
 
-internal data class DeviceLight(val id: String, val name: String, val on: Reading<Boolean>)
+internal data class DeviceLight(
+    val id: String,
+    val name: String,
+    val on: Reading<Boolean>,
+    val brightness: Reading<Int>,
+    val power: Reading<Double>,
+    val dimmable: Boolean,
+    val writable: Boolean,
+)
+
+internal data class LightRoom(val id: String, val name: String, val lights: List<DeviceLight>)
 
 internal data class HeatingRoom(
     val id: String,
@@ -31,7 +41,7 @@ internal data class DashboardSnapshot(
     val outlets: List<DeviceLight>,
     val brokerConnected: Boolean?,
     val hueReachable: Boolean?,
-    val hueLights: List<DeviceLight>,
+    val lightingRooms: List<LightRoom>,
 )
 
 internal class HomeApi(url: String) {
@@ -57,27 +67,57 @@ internal class HomeApi(url: String) {
             List(heating.length()) { index -> heating.getJSONObject(index).room() }
         }
         val hue = snapshot.optJSONObject("hue")
+        val outlets = snapshot.lights("outlets")
+        val lighting = snapshot.optJSONArray("lightingRooms")
+        val lightingRooms = if (lighting != null) {
+            List(lighting.length()) { index ->
+                val room = lighting.getJSONObject(index)
+                LightRoom(room.getString("id"), room.getString("name"), room.lights("lights"))
+            }
+        } else {
+            val knownLights = hue?.lights("lights").orEmpty() + outlets.filter { it.id == "poster" }
+            if (knownLights.isEmpty()) emptyList() else listOf(LightRoom("lights", "House lights", knownLights))
+        }
         return DashboardSnapshot(
             rooms = rooms,
-            outlets = snapshot.lights("outlets"),
+            outlets = outlets,
             brokerConnected = snapshot.opt("brokerConnected") as? Boolean,
             hueReachable = if (hue?.optBoolean("configured") == true) hue.getBoolean("reachable") else null,
-            hueLights = hue?.lights("lights").orEmpty(),
+            lightingRooms = lightingRooms,
         )
     }
 
-    private suspend fun request(network: Network?, route: String): JSONObject =
+    suspend fun changeLighting(
+        network: Network?, scope: String, id: String, field: String, value: Any,
+    ): Pair<Int, Int> {
+        val body = JSONObject().put("scope", scope).put("id", id).put("field", field).put("value", value)
+        val results = request(network, "lighting/commands", body).getJSONArray("results")
+        val unconfirmed = (0 until results.length()).count {
+            results.getJSONObject(it).getString("status") != "confirmed"
+        }
+        return unconfirmed to results.length()
+    }
+
+    private suspend fun request(network: Network?, route: String, body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {
             val url = origin.resolve("/api/home/v1/$route").toURL()
             val connection = (if (network == null) url.openConnection() else network.openConnection(url))
                 as HttpURLConnection
             connection.apply {
                 connectTimeout = 3_000
-                readTimeout = 4_000
+                readTimeout = if (body == null) 4_000 else 28_000
                 instanceFollowRedirects = false
                 setRequestProperty("Accept", "application/json")
             }
             try {
+                if (body != null) {
+                    connection.requestMethod = "POST"
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    val payload = body.toString().encodeToByteArray()
+                    connection.setFixedLengthStreamingMode(payload.size)
+                    connection.outputStream.use { it.write(payload) }
+                }
                 val status = connection.responseCode
                 if (status != 200) throw IOException("Silent returned HTTP $status")
                 connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
@@ -110,6 +150,14 @@ private fun JSONObject.lights(field: String): List<DeviceLight> {
     val array = optJSONArray(field) ?: return emptyList()
     return List(array.length()) { index ->
         val item = array.getJSONObject(index)
-        DeviceLight(item.getString("id"), item.getString("name"), item.reading("on") { getBoolean("value") })
+        DeviceLight(
+            id = item.getString("id"),
+            name = item.getString("name"),
+            on = item.reading("on") { getBoolean("value") },
+            brightness = item.reading("brightness") { getInt("value") },
+            power = item.reading("powerW") { getDouble("value") },
+            dimmable = item.optBoolean("dimmable"),
+            writable = item.optBoolean("writable"),
+        )
     }
 }
