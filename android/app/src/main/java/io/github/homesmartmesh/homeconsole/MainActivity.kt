@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -140,31 +142,62 @@ class MainActivity : ComponentActivity() {
 private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> Unit) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var expandHue by rememberSaveable { mutableStateOf(false) }
+    var showServices by rememberSaveable { mutableStateOf(false) }
+    val heatingScroll = rememberScrollState()
+    val lightsScroll = rememberScrollState()
+    val servicesScroll = rememberScrollState()
+    val scroll = when {
+        showServices -> servicesScroll
+        selected == 0 -> heatingScroll
+        else -> lightsScroll
+    }
+
+    BackHandler(enabled = showServices) { showServices = false }
     Surface(Modifier.fillMaxSize(), color = Screen, contentColor = Ink) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 740.dp
-            Column(
-                Modifier.widthIn(max = 920.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                Text("Home Console", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                ServerStatus(model, allowed)
-                if (!allowed) {
-                    Text("Allow local network access to reach Silent.", color = Muted)
-                    Button(onClick = onEnable) { Text("Allow local network") }
-                }
-                PrimaryTabRow(selectedTabIndex = selected, containerColor = Screen) {
-                    Tab(selected == 0, onClick = { selected = 0 }, text = { Text("Heating") })
-                    Tab(selected == 1, onClick = { selected = 1 }, text = { Text("Lights") })
-                }
-                if (selected == 0) {
-                    HeatingRooms(model, wide)
+            Column(Modifier.widthIn(max = 920.dp).fillMaxSize()) {
+                if (showServices) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { showServices = false }) { Text("Back") }
+                        Text("Services", style = MaterialTheme.typography.titleLarge)
+                    }
                 } else {
-                    DashboardPanels(wide,
-                        left = { modifier -> Outlets(model, modifier) },
-                        right = { modifier -> HueLights(model, expandHue, { expandHue = !expandHue }, modifier) },
-                    )
+                    PrimaryTabRow(selectedTabIndex = selected, containerColor = Screen) {
+                        Tab(selected == 0, onClick = { selected = 0 }, text = { Text("Heating") })
+                        Tab(selected == 1, onClick = { selected = 1 }, text = { Text("Lights") })
+                    }
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (!allowed) {
+                        Text("Allow local network access to reach Silent.", color = Muted)
+                        Button(onClick = onEnable) { Text("Allow local network") }
+                    }
+                    when {
+                        showServices -> ServicesPreview(model)
+                        selected == 0 -> HeatingRooms(model, wide)
+                        else -> DashboardPanels(wide,
+                            left = { modifier -> Outlets(model, modifier) },
+                            right = { modifier -> HueLights(model, expandHue, { expandHue = !expandHue }, modifier) },
+                        )
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ServerStatus(model, allowed, Modifier.weight(1f))
+                    if (BuildConfig.DEBUG && !showServices) {
+                        TextButton(onClick = { showServices = true }) { Text("Services") }
+                    }
                 }
             }
         }
@@ -191,7 +224,7 @@ private fun DashboardPanels(
 }
 
 @Composable
-private fun ServerStatus(model: DashboardModel, allowed: Boolean) {
+private fun ServerStatus(model: DashboardModel, allowed: Boolean, modifier: Modifier) {
     val recent = model.reachable == true && isRecent(model.checkedAt, model.now)
     val label = when {
         !allowed -> "Access needed"
@@ -202,16 +235,17 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean) {
         else -> "Checking Silent"
     }
     Row(
-        Modifier.background(if (recent && allowed) Color(0xFFE0EEE5) else Color(0xFFE7E8DE), CircleShape)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Dot(recent && allowed, activeColor = OnlineDot)
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        if (allowed && !recent && model.checkedAt != null) {
-            Text("Last reached · ${age(model.checkedAt, model.now)}", color = Muted,
-                style = MaterialTheme.typography.labelMedium)
+        Column {
+            Text(label, color = Muted, style = MaterialTheme.typography.labelMedium)
+            if (allowed && !recent && model.checkedAt != null) {
+                Text("Last reached · ${age(model.checkedAt, model.now)}", color = Muted,
+                    style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
@@ -219,15 +253,24 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean) {
 @Composable
 private fun HeatingRooms(model: DashboardModel, wide: Boolean) {
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val rooms = model.snapshot?.rooms.orEmpty()
+    val rooms = model.snapshot?.rooms.orEmpty().sortedBy { room ->
+        when (room.id) {
+            "livingroom" -> 0
+            "bedroom" -> 1
+            "office" -> 2
+            "kitchen" -> 3
+            "bathroom" -> 5
+            else -> 4
+        }
+    }
     if (rooms.isEmpty()) {
         Text("Waiting for heating readings", color = Muted)
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (wide) {
             rooms.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { room ->
                         RoomCard(room, model, expandedId == room.id, {
                             expandedId = if (expandedId == room.id) null else room.id
@@ -258,7 +301,7 @@ private fun RoomCard(
     val measured = if (useThermostat) room.thermostat else room.temperature
     val comparison = compareTemperatures(measured, room.target, model.now, model.current)
     Card(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Panel, contentColor = Ink),
     ) {
         Column(
@@ -269,11 +312,11 @@ private fun RoomCard(
                     onClickLabel = if (expanded) "Hide ${room.name} details" else "Show ${room.name} details",
                     onClick = onToggle,
                 )
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(room.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                Text(room.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold)
                 Text(if (expanded) "−" else "+", color = Muted)
             }
@@ -301,17 +344,21 @@ private fun RoomCard(
 
 @Composable
 private fun SummaryTemperature(label: String, reading: Reading<Double>, model: DashboardModel, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier) {
         Text(label, color = Muted, style = MaterialTheme.typography.labelLarge)
-        Text(reading.value?.let(::degrees) ?: "—", style = MaterialTheme.typography.titleLarge)
+        Text(reading.value?.let(::degrees) ?: "—", style = MaterialTheme.typography.titleMedium)
         Freshness(reading, model.now, model.current, compact = true)
     }
 }
 
 @Composable
 private fun TemperatureScale(comparison: ThermalComparison?) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(9.dp)) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.weight(1f).height(7.dp)) {
             val radius = size.height / 2
             val rounding = CornerRadius(radius, radius)
             if (comparison == null) {

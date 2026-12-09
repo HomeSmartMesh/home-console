@@ -29,6 +29,7 @@ internal data class HeatingRoom(
 internal data class DashboardSnapshot(
     val rooms: List<HeatingRoom>,
     val outlets: List<DeviceLight>,
+    val brokerConnected: Boolean?,
     val hueReachable: Boolean?,
     val hueLights: List<DeviceLight>,
 )
@@ -59,6 +60,7 @@ internal class HomeApi(url: String) {
         return DashboardSnapshot(
             rooms = rooms,
             outlets = snapshot.lights("outlets"),
+            brokerConnected = snapshot.opt("brokerConnected") as? Boolean,
             hueReachable = if (hue?.optBoolean("configured") == true) hue.getBoolean("reachable") else null,
             hueLights = hue?.lights("lights").orEmpty(),
         )
