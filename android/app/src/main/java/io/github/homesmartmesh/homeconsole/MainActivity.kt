@@ -36,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import java.io.IOException
@@ -81,8 +80,6 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun HomeConsole(session: ConsoleSession, active: Boolean) {
         var origin by rememberSaveable { mutableStateOf("") }
-        var username by rememberSaveable { mutableStateOf("") }
-        var password by remember { mutableStateOf("") }
         var formMessage by rememberSaveable { mutableStateOf<String?>(null) }
         var pending by remember { mutableStateOf<HomeApi?>(null) }
         val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
@@ -165,17 +162,9 @@ class MainActivity : ComponentActivity() {
                     origin, { origin = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("HTTPS server address") },
                 )
-                OutlinedTextField(
-                    username, { username = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Username") },
-                )
-                OutlinedTextField(
-                    password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(),
-                )
                 Button(onClick = {
                     try {
-                        val selected = HomeApi.create(origin, username, password)
+                        val selected = HomeApi.create(origin)
                         session.usesLan = !origin.trim().startsWith("http://")
                         connect(selected, fixture = !session.usesLan)
                     } catch (error: IllegalArgumentException) {

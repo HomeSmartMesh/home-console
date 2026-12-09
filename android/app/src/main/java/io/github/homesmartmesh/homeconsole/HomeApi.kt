@@ -1,6 +1,5 @@
 package io.github.homesmartmesh.homeconsole
 
-import android.util.Base64
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -23,7 +22,6 @@ internal data class HomeSnapshot(
 
 internal class HomeApi private constructor(
     private val origin: URI,
-    private val authorization: String?,
 ) {
     private fun connect(route: String, accept: String): HttpURLConnection =
         (origin.resolve("/api/home/v1/$route").toURL().openConnection() as HttpURLConnection).apply {
@@ -31,7 +29,6 @@ internal class HomeApi private constructor(
             readTimeout = 15_000
             instanceFollowRedirects = false
             setRequestProperty("Accept", accept)
-            authorization?.let { setRequestProperty("Authorization", it) }
         }
 
     suspend fun snapshot(): HomeSnapshot = withContext(Dispatchers.IO) {
@@ -73,24 +70,20 @@ internal class HomeApi private constructor(
     private fun checkResponse(connection: HttpURLConnection) {
         when (val status = connection.responseCode) {
             200 -> Unit
-            401, 403 -> throw IOException("Silent rejected the credentials ($status)")
+            401, 403 -> throw IOException("Silent rejected this request ($status)")
             else -> throw IOException("Silent returned HTTP $status")
         }
     }
 
     companion object {
-        fun create(url: String, username: String = "", password: String = ""): HomeApi {
+        fun create(url: String): HomeApi {
             val origin = URI(url.trim())
             val loopbackFixture = BuildConfig.DEBUG && origin.scheme == "http" &&
                 origin.host == "127.0.0.1" && origin.port == 8077
             require(origin.scheme == "https" || loopbackFixture) { "Enter an HTTPS origin for Silent" }
             require(origin.host != null && origin.userInfo == null && origin.query == null &&
                 origin.fragment == null && origin.path in listOf("", "/")) { "Enter only the server origin" }
-            require(':' !in username) { "The username cannot contain a colon" }
-            val authorization = if (username.isEmpty() && password.isEmpty()) null else {
-                "Basic " + Base64.encodeToString("$username:$password".toByteArray(), Base64.NO_WRAP)
-            }
-            return HomeApi(origin, authorization)
+            return HomeApi(origin)
         }
     }
 }

@@ -20,6 +20,9 @@ android {
             applicationIdSuffix = ".debug"
         }
     }
+    providers.gradleProperty("homeConsoleDebugResDir").orNull?.let {
+        sourceSets.getByName("debug").res.setSrcDirs(listOf(it))
+    }
     buildFeatures {
         compose = true
         buildConfig = true
