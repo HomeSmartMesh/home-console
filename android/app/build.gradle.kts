@@ -12,8 +12,11 @@ android {
         applicationId = "io.github.homesmartmesh.homeconsole"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        val origin = providers.gradleProperty("homeConsoleOrigin").getOrElse("https://10.0.0.91")
+        require(origin.matches(Regex("https?://[A-Za-z0-9.:-]+/?"))) { "Invalid Home Console origin" }
+        buildConfigField("String", "HOME_API_ORIGIN", '"' + origin + '"')
     }
     buildTypes {
         debug {

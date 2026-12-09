@@ -1,250 +1,253 @@
 package io.github.homesmartmesh.homeconsole
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
-import java.io.IOException
-import java.net.ConnectException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
-import java.net.URISyntaxException
+import androidx.compose.material3.lightColorScheme
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import java.util.Locale
-import javax.net.ssl.SSLException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import org.json.JSONException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
-private const val FIXTURE_ORIGIN = "http://127.0.0.1:8077"
+private val Screen = Color(0xFFF4F3EC)
+private val Ink = Color(0xFF182A23)
+private val Muted = Color(0xFF43564D)
+private val Green = Color(0xFF176349)
+private val Panel = Color(0xFFFCFCF7)
 
 class MainActivity : ComponentActivity() {
-    private val session by viewModels<ConsoleSession>()
-    private var foreground by mutableStateOf(false)
+    private val model by viewModels<HeatingModel>()
+    private var allowed by mutableStateOf(false)
+    private var observation: Job? = null
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        updateAccess()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF006658))) {
-                Surface(Modifier.fillMaxSize()) {
-                    HomeConsole(session, foreground)
-                }
+            MaterialTheme(colorScheme = lightColorScheme(primary = Green, onSurface = Ink)) {
+                HeatingScreen(model, allowed, onEnable = {
+                    if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) ||
+                        !getPreferences(MODE_PRIVATE).getBoolean("askedForLan", false)
+                    ) {
+                        getPreferences(MODE_PRIVATE).edit().putBoolean("askedForLan", true).apply()
+                        permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                    } else {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                    }
+                })
             }
         }
     }
 
     override fun onStart() {
         super.onStart()
-        foreground = true
+        updateAccess()
     }
 
     override fun onStop() {
-        foreground = false
-        session.live = false
         super.onStop()
+        model.pause()
     }
 
-    @Composable
-    private fun HomeConsole(session: ConsoleSession, active: Boolean) {
-        var origin by rememberSaveable { mutableStateOf("") }
-        var formMessage by rememberSaveable { mutableStateOf<String?>(null) }
-        var pending by remember { mutableStateOf<HomeApi?>(null) }
-        val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-            if (allowed) session.connect(pending)
-            else formMessage = "Local network access denied. Allow it to connect to Silent."
-            pending = null
-        }
-
-        fun connect(api: HomeApi, fixture: Boolean = false) {
-            formMessage = null
-            if (!fixture && Build.VERSION.SDK_INT >= 37 &&
-                checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
-            ) {
-                session.connect(null)
-                pending = api
-                permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-            } else {
-                session.connect(api)
-            }
-        }
-
-        val api = session.api
-        val lanAllowed = !session.usesLan || Build.VERSION.SDK_INT < 37 ||
+    private fun updateAccess() {
+        allowed = !model.api.requiresLanPermission || Build.VERSION.SDK_INT < 37 ||
             checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
-        LaunchedEffect(api, active, lanAllowed, session.needsRetry) {
-            if (!active || api == null || session.needsRetry) return@LaunchedEffect
-            if (!lanAllowed) {
-                session.fail("Allow local network access to connect to Silent.")
-                return@LaunchedEffect
+        if (allowed && observation == null) {
+            observation = lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.STARTED) { model.observeForeground() }
             }
-            session.status = "Connecting"
-            try {
-                session.show(api.snapshot())
-                api.updates().collect { session.show(it) }
-            } catch (error: IOException) {
-                currentCoroutineContext().ensureActive()
-                session.fail(
-                    when (error) {
-                        is SSLException -> "Silent’s HTTPS certificate could not be verified."
-                        is UnknownHostException -> "Could not resolve Silent’s hostname."
-                        is ConnectException -> "Could not connect to Silent at this address."
-                        is SocketTimeoutException -> "Silent did not respond in time."
-                        else -> error.message ?: "Connection lost."
-                    },
-                )
-            } catch (error: JSONException) {
-                currentCoroutineContext().ensureActive()
-                session.fail("Silent returned an unexpected response.")
-            }
+        } else if (!allowed) {
+            observation?.cancel()
+            observation = null
+            model.pause()
         }
+    }
+}
 
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-            val wide = maxWidth >= 840.dp
+@Composable
+private fun HeatingScreen(model: HeatingModel, allowed: Boolean, onEnable: () -> Unit) {
+    Surface(Modifier.fillMaxSize(), color = Screen, contentColor = Ink) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            val wide = maxWidth >= 740.dp
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.widthIn(max = 920.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Text("Home Console", style = MaterialTheme.typography.headlineLarge)
-                Text(session.status, style = MaterialTheme.typography.bodyLarge)
-                if (api != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (session.needsRetry) {
-                            TextButton(onClick = { session.retry() }) { Text("Retry") }
-                        }
-                        TextButton(onClick = { session.connect(null) }) { Text("Disconnect") }
-                    }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Home Console", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    ServerStatus(allowed, model.reachable)
                 }
-                val data = session.snapshot
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Heating", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+                    Text("Living room", style = MaterialTheme.typography.bodyLarge, color = Muted)
+                }
+                if (!allowed) {
+                    Text("Allow local network access so Home Console can find Silent.", color = Muted)
+                    Button(onClick = onEnable) { Text("Allow local network") }
+                }
                 if (wide) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        LightCard(data, session.live, Modifier.weight(1f))
-                        HeatingCard(data, session.live, Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        RoomCard(model, Modifier.weight(1f))
+                        TargetCard(model, Modifier.weight(1f))
                     }
                 } else {
-                    LightCard(data, session.live)
-                    HeatingCard(data, session.live)
-                }
-                Text("Connect to Silent", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(
-                    origin, { origin = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("HTTPS server address") },
-                )
-                Button(onClick = {
-                    try {
-                        val selected = HomeApi.create(origin)
-                        session.usesLan = !origin.trim().startsWith("http://")
-                        connect(selected, fixture = !session.usesLan)
-                    } catch (error: IllegalArgumentException) {
-                        formMessage = error.message ?: "Check the server address"
-                    } catch (error: URISyntaxException) {
-                        formMessage = "Check the server address"
-                    }
-                }) { Text("Connect") }
-                formMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (BuildConfig.DEBUG) {
-                    TextButton(onClick = {
-                        session.usesLan = false
-                        connect(HomeApi.create(FIXTURE_ORIGIN), fixture = true)
-                    }) { Text("Use USB test server") }
+                    RoomCard(model)
+                    TargetCard(model)
                 }
             }
         }
     }
 }
 
-internal class ConsoleSession : ViewModel() {
-    var api by mutableStateOf<HomeApi?>(null)
-        private set
-    var snapshot by mutableStateOf<HomeSnapshot?>(null)
-        private set
-    var status by mutableStateOf("Disconnected")
-    var live by mutableStateOf(false)
-    var usesLan by mutableStateOf(false)
-    var needsRetry by mutableStateOf(false)
-        private set
-
-    fun fail(message: String) {
-        live = false
-        status = message
-        needsRetry = true
+@Composable
+private fun ServerStatus(allowed: Boolean, reachable: Boolean?) {
+    val label = when {
+        !allowed -> "Access needed"
+        reachable == true -> "Silent online"
+        reachable == false -> "Silent unavailable"
+        else -> "Checking Silent"
     }
-
-    fun retry() {
-        needsRetry = false
-    }
-
-    fun connect(api: HomeApi?) {
-        this.api = api
-        snapshot = null
-        needsRetry = false
-        live = false
-        status = if (api == null) "Disconnected" else "Connecting"
-    }
-
-    fun show(data: HomeSnapshot) {
-        snapshot = data
-        live = data.brokerConnected
-        status = if (live) "Connected · Read only" else "Connected · Device network unavailable"
+    val color = if (allowed && reachable == true) Green else Muted
+    Row(
+        Modifier.background(if (color == Green) Color(0xFFE0EEE5) else Color(0xFFE7E8DE), CircleShape)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(7.dp).background(color, CircleShape))
+        Text(label, color = color, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 @Composable
-private fun LightCard(data: HomeSnapshot?, live: Boolean, modifier: Modifier = Modifier) {
-    Card(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Poster Light", style = MaterialTheme.typography.titleLarge)
-            Text(format(data?.light, live) { if (it) "On" else "Off" })
+private fun RoomCard(model: HeatingModel, modifier: Modifier = Modifier) {
+    val room = model.snapshot?.room
+    Card(
+        modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFDCECE2), contentColor = Ink),
+    ) {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Room temperature", style = MaterialTheme.typography.titleMedium)
+            Text(room?.value?.let { degrees(it) } ?: "—", style = MaterialTheme.typography.displayMedium)
+            if (room?.value == null) Text("Waiting for a temperature reading", color = Muted)
+            else if (!model.current || !room.fresh) Text("Last known reading", color = Muted)
         }
     }
 }
 
 @Composable
-private fun HeatingCard(data: HomeSnapshot?, live: Boolean, modifier: Modifier = Modifier) {
-    Card(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Living room heating", style = MaterialTheme.typography.titleLarge)
-            Text("Room: " + format(data?.temperature, live, ::degrees))
-            Text("Target: " + format(data?.target, live, ::degrees))
+private fun TargetCard(model: HeatingModel, modifier: Modifier = Modifier) {
+    val snapshot = model.snapshot
+    val selected = model.selected
+    Card(
+        modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel, contentColor = Ink),
+    ) {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Target temperature", style = MaterialTheme.typography.titleLarge)
+            val reported = snapshot?.target
+            if (reported?.value != null) {
+                Text(
+                    (if (reported.fresh && model.current) "Reported: " else "Last known: ") + degrees(reported.value),
+                    color = Muted,
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(
+                    onClick = { model.adjust(-1) },
+                    enabled = model.canAdjust && selected != null && selected > (snapshot?.minimum ?: selected),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Lower target" },
+                ) { Text("−") }
+                Text(selected?.let { degrees(it) } ?: "—", style = MaterialTheme.typography.headlineMedium)
+                OutlinedButton(
+                    onClick = { model.adjust(1) },
+                    enabled = model.canAdjust && selected != null && selected < (snapshot?.maximum ?: selected),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Raise target" },
+                ) { Text("+") }
+            }
+            Button(
+                onClick = model::applyTarget, enabled = model.canApply,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Apply target") }
+            val message = model.error ?: when {
+                model.submitting -> "Sending target…"
+                model.pending -> "Waiting for thermostat confirmation"
+                !model.current -> "Controls available when readings refresh"
+                snapshot?.target?.fresh != true || snapshot.room.fresh != true ->
+                    "Waiting for fresh thermostat and room readings"
+                snapshot.command?.status == "confirmed" -> "Target confirmed"
+                snapshot.command?.status == "timed_out" -> "Thermostat confirmation timed out"
+                snapshot.command?.status == "unresolved" -> "Check the reported target"
+                !snapshot.writable -> "Heating controls are read only"
+                else -> null
+            }
+            if (message != null) {
+                Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted)
+            }
         }
     }
 }
 
 private fun degrees(value: Double): String = String.format(Locale.getDefault(), "%.1f °C", value)
-
-private fun <T> format(reading: Reading<T>?, live: Boolean, text: (T) -> String): String {
-    val value = reading?.value ?: return "Unknown"
-    return text(value) + if (live && reading.fresh) "" else " (last known)"
-}

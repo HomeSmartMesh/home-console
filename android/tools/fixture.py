@@ -1,58 +1,75 @@
-"""Read-only Home Console API fixture. Listen only on host loopback."""
+"""Loopback-only thermostat fixture for the Android debug build."""
 
 import json
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock
 
 
-STARTED = time.monotonic()
+MINIMUM, MAXIMUM = 5, 27
+TARGET = 20.0
+COMMAND = None
+PENDING = None
+LOCK = Lock()
 
 
 def snapshot():
-    changed = time.monotonic() - STARTED >= 12
-
-    def reading(value, fresh=True):
-        return {"value": value, "fresh": fresh}
-
-    return {
-        "revision": int(changed),
-        "brokerConnected": True,
-        "light": {"id": "poster", "on": reading(changed), "writable": False},
-        "heating": {
-            "id": "livingroom",
-            "temperatureC": reading(20.5 if changed else 19.5),
-            "targetC": reading(21.0),
-            "writable": False,
-        },
-    }
+    global TARGET, PENDING, COMMAND
+    with LOCK:
+        if PENDING and time.monotonic() >= PENDING[1]:
+            TARGET = PENDING[0]
+            PENDING = None
+            COMMAND = {**COMMAND, "status": "confirmed"}
+        return {
+            "brokerConnected": True,
+            "heating": {
+                "id": "livingroom",
+                "temperatureC": {"value": 20.5, "fresh": True},
+                "targetC": {"value": TARGET, "fresh": True},
+                "minC": MINIMUM,
+                "maxC": MAXIMUM,
+                "stepC": 1,
+                "writable": PENDING is None,
+                "command": COMMAND,
+            },
+        }
 
 
 class Fixture(BaseHTTPRequestHandler):
+    def send_json(self, status, data):
+        body = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
-        if self.path == "/api/home/v1/state":
-            payload = json.dumps(snapshot()).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
-        elif self.path == "/api/home/v1/events":
-            self.send_response(200)
-            self.send_header("Content-Type", "text/event-stream")
-            self.end_headers()
-            try:
-                previous = None
-                while True:
-                    value = snapshot()
-                    data = f"data: {json.dumps(value)}\n\n" if value != previous else ": heartbeat\n\n"
-                    self.wfile.write(data.encode())
-                    self.wfile.flush()
-                    previous = value
-                    time.sleep(2)
-            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-                pass
+        if self.path == "/api/home/v1/health":
+            self.send_json(200, {"brokerConnected": True})
+        elif self.path == "/api/home/v1/state":
+            self.send_json(200, snapshot())
         else:
             self.send_error(404)
+
+    def do_POST(self):
+        global COMMAND, PENDING
+        if self.path != "/api/home/v1/commands":
+            self.send_error(404)
+            return
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        target = request.get("value")
+        if (request.get("entityId") != "livingroom" or type(target) not in (int, float)
+                or not MINIMUM <= target <= MAXIMUM or int(target) != target):
+            self.send_json(400, {"error": "Unsupported heating target"})
+            return
+        with LOCK:
+            if PENDING is not None:
+                self.send_json(409, {"error": "Waiting for thermostat confirmation"})
+                return
+            COMMAND = {"requestId": request["requestId"], "status": "pending"}
+            PENDING = (target, time.monotonic() + 2.5)
+        self.send_json(202, COMMAND)
 
 
 if __name__ == "__main__":
