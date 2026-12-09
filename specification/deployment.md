@@ -23,4 +23,6 @@ These are local Git commits. Obtain the revised checkouts or transfer the exact 
 3. Before enabling shared writes, run Astro with `HOME_AUTOMATION_SHARED=1`. Its two legacy write paths then return 410. Set `HOME_CONTROL_BIND_HOST=127.0.0.1` once ingress handles web traffic. Test a single light and heating command, concurrent streams, browser origin, and Android reopening while Astro is offline. Roll back by disabling backend writes before restoring the original Astro flag.
 4. Restore the Thread RCP separately. On Silent, `/dev/ttyACM0` was absent and the sole serial adapter was the Zigbee coordinator. Changing the agent requires the intended RCP and administrator access. The Thread recovery instructions include a systemd condition to avoid repeated starts when the configured radio path is absent.
 
+A brief read-only shadow run against the production broker connected successfully. The light and heating target appeared as last-known values, and no ambient temperature arrived during the sample. Both controls stayed non-writable. Commissioning still needs fresh feedback for both controls and the ambient sensor.
+
 No persistent service on Silent was changed during the isolated smoke. Live HTTPS, actual device writes, and the window interlock remain commissioning checks.
