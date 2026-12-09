@@ -1,0 +1,24 @@
+id: home-console
+status: discovery
+repository:
+  root: dev
+  path: HomeSmartMesh/home-console
+  clone_url: https://github.com/HomeSmartMesh/home-console.git
+central_context:
+  root: dev
+  path: VectorMind/electro-context
+  clone_url: https://github.com/VectorMind/electro-context.git
+backend:
+  repository: https://github.com/HomeSmartMesh/home-automation
+  host: silent
+  dashboard: http://silent/
+related:
+  home_control:
+    repository: https://github.com/MicroWebStacks/astro-home-control
+  audio_context:
+    root: dev
+    path: VectorMind/audio-context
+  nfc_reader:
+    context: https://github.com/VectorMind/electro-context/tree/main/projects/nfc-reader
+    firmware: https://github.com/ESP32Home/nfc-reader
+    android: https://github.com/ESP32Home/nfc-reader-android

@@ -1,0 +1,26 @@
+# Ownership, versions, and configuration
+
+Integration baseline verified 2026-12-09.
+
+| Repository | Owner | Revision and deployment state |
+| --- | --- | --- |
+| Home Console | Cross-repo specification and future Android client. No Android build is part of this slice. | This checkout's specification commit. |
+| [Home Automation](https://github.com/HomeSmartMesh/home-automation) | MQTT mappings, SQLite, HTTP API, systemd unit, and HTTPS ingress example under `home-api/`. Thread service recovery under `matter/silent-otbr/`. | Backend commit `cf91bc4`, Thread recovery `51672fb`. The service is ready for read-only commissioning. The live automation checkout was observed at `45217ee`. |
+| [Astro Home Control](https://github.com/MicroWebStacks/astro-home-control) | Web routes and two API-backed controls. | Web migration `591f315`. The live Astro checkout was observed at `145e17e`. |
+| [Electro Context](https://github.com/VectorMind/electro-context) | Central overview linking device, firmware, app and server owners. | Links back to this specification. |
+
+These are local Git commits. Obtain the revised checkouts or transfer the exact Git revisions before commissioning. Built artifacts and runtime credentials stay outside Git.
+
+## Reproduce the build and smoke checks
+
+- **Backend:** from Home Automation's `home-api/`, create a Python virtual environment, install `requirements.txt`, and run `python -m unittest -v`. On a host with Mosquitto, run `python smoke.py` using that environment to start a disposable loopback broker and database, verify both command paths, and observe two simultaneous SSE streams. The integration smoke ran on Silent with Python 3.10.12, Mosquitto 2.0.22, and Paho MQTT 2.1.0.
+- **Astro:** use Node 20 as deployed on Silent and pnpm 8.15.9 with the tracked lockfile. Set `SERVER_PORT=4000` and `MQTT_HOST`, run `corepack pnpm@8.15.9 install --frozen-lockfile`, and build with `corepack pnpm@8.15.9 run build`. The local verification used Node 24.11.1. With `HOME_AUTOMATION_SHARED=1`, both pages render the shared controls and both legacy write routes respond with HTTP 410.
+
+## Commissioning sequence
+
+1. Prepare trusted LAN HTTPS, choose the final hostname, and verify it on the target phone. The checked-in Nginx template serves the Astro UI and `/api/home/v1/` at the same origin. Provision the TLS private key, the HTTP authentication password file, and optional MQTT credentials outside Git. Set `HOME_API_ORIGIN` to the actual origin.
+2. Commission `home-automation-api.service` in read-only mode. The service uses MQTT on loopback port 1883 and HTTP on loopback port 8077. Compare fresh observations for Poster Light and the living room against the existing UI. Capture the normal thermostat and window-interlock behavior.
+3. Before enabling shared writes, run Astro with `HOME_AUTOMATION_SHARED=1`. Its two legacy write paths then return 410. Set `HOME_CONTROL_BIND_HOST=127.0.0.1` once ingress handles web traffic. Test a single light and heating command, concurrent streams, browser origin, and Android reopening while Astro is offline. Roll back by disabling backend writes before restoring the original Astro flag.
+4. Restore the Thread RCP separately. On Silent, `/dev/ttyACM0` was absent and the sole serial adapter was the Zigbee coordinator. Changing the agent requires the intended RCP and administrator access. The Thread recovery instructions include a systemd condition to avoid repeated starts when the configured radio path is absent.
+
+No persistent service on Silent was changed during the isolated smoke. Live HTTPS, actual device writes, and the window interlock remain commissioning checks.
