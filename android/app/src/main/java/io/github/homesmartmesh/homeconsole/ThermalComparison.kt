@@ -1,11 +1,17 @@
 package io.github.homesmartmesh.homeconsole
 
+internal enum class ThermalDirection(val description: String) {
+    Below("Below target"),
+    Near("Near target"),
+    Above("Above target"),
+}
+
 internal data class ThermalComparison(val difference: Double) {
     val marker: Float get() = ((difference + 3.0) / 6.0).coerceIn(0.0, 1.0).toFloat()
-    val label: String get() = when {
-        difference < -0.5 -> "Below target"
-        difference > 0.5 -> "Above target"
-        else -> "Near target"
+    val direction: ThermalDirection get() = when {
+        difference < -0.5 -> ThermalDirection.Below
+        difference > 0.5 -> ThermalDirection.Above
+        else -> ThermalDirection.Near
     }
 }
 

@@ -57,9 +57,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -267,7 +270,7 @@ private fun HeatingRooms(model: DashboardModel, wide: Boolean) {
         Text("Waiting for heating readings", color = Muted)
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (wide) {
             rooms.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,7 +315,7 @@ private fun RoomCard(
                     onClickLabel = if (expanded) "Hide ${room.name} details" else "Show ${room.name} details",
                     onClick = onToggle,
                 )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -354,30 +357,61 @@ private fun SummaryTemperature(label: String, reading: Reading<Double>, model: D
 @Composable
 private fun TemperatureScale(comparison: ThermalComparison?) {
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().height(20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (comparison == null) return@Row
+
         Canvas(Modifier.weight(1f).height(7.dp)) {
             val radius = size.height / 2
             val rounding = CornerRadius(radius, radius)
-            if (comparison == null) {
-                drawRoundRect(Color(0xFFDCE0D8), cornerRadius = rounding)
-            } else {
-                drawRoundRect(
-                    Brush.horizontalGradient(listOf(Color(0xFF72A6DF), Color(0xFFC9DFD1), Color(0xFFD77A6F))),
-                    cornerRadius = rounding,
-                )
-                val x = radius + (size.width - 2 * radius).coerceAtLeast(0f) * comparison.marker
-                drawCircle(Panel, radius, Offset(x, radius))
-                drawCircle(Ink, radius * 0.61f, Offset(x, radius))
-            }
+            drawRoundRect(Color(0xFFDCE0D8), cornerRadius = rounding)
+
+            val fillWidth = (size.width * comparison.marker).coerceIn(minOf(radius, size.width), size.width)
+            drawRoundRect(
+                Brush.horizontalGradient(
+                    0f to Color(0xFF72A6DF),
+                    0.32f to Color(0xFF72A6DF),
+                    0.5f to Color(0xFFC9DFD1),
+                    0.68f to Color(0xFFD77A6F),
+                    1f to Color(0xFFD77A6F),
+                    endX = size.width,
+                ),
+                size = Size(fillWidth, size.height),
+                cornerRadius = rounding,
+            )
         }
-        Text(comparison?.label ?: "Comparison unavailable", color = Muted,
-            style = MaterialTheme.typography.labelMedium)
+        TemperatureDirectionIcon(comparison.direction)
     }
 }
 
+@Composable
+private fun TemperatureDirectionIcon(direction: ThermalDirection) {
+    val color = when (direction) {
+        ThermalDirection.Below -> Color(0xFF245EAA)
+        ThermalDirection.Near -> Green
+        ThermalDirection.Above -> Color(0xFFB63D36)
+    }
+    Canvas(Modifier.size(24.dp, 20.dp).semantics { contentDescription = direction.description }) {
+        val stroke = 2.4.dp.toPx()
+        val x = center.x
+        val y = center.y
+        val halfWidth = 5.dp.toPx()
+        if (direction == ThermalDirection.Near) {
+            val gap = 2.5.dp.toPx()
+            drawLine(color, Offset(x - halfWidth, y - gap), Offset(x + halfWidth, y - gap), stroke, StrokeCap.Round)
+            drawLine(color, Offset(x - halfWidth, y + gap), Offset(x + halfWidth, y + gap), stroke, StrokeCap.Round)
+        } else {
+            val toward = if (direction == ThermalDirection.Above) -1 else 1
+            val tip = Offset(x, y + toward * 7.dp.toPx())
+            val shoulder = y + toward * 2.dp.toPx()
+            drawLine(color, Offset(x, y - toward * 7.dp.toPx()), tip, stroke, StrokeCap.Round)
+            drawLine(color, Offset(x - halfWidth, shoulder), tip, stroke, StrokeCap.Round)
+            drawLine(color, Offset(x + halfWidth, shoulder), tip, stroke, StrokeCap.Round)
+        }
+    }
+}
 
 @Composable
 private fun Outlets(model: DashboardModel, modifier: Modifier) {
