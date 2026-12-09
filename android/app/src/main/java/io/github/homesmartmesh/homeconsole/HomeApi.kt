@@ -23,9 +23,17 @@ internal data class DeviceLight(
     val power: Reading<Double>,
     val dimmable: Boolean,
     val writable: Boolean,
+    val available: Boolean,
 )
 
-internal data class LightRoom(val id: String, val name: String, val lights: List<DeviceLight>)
+internal data class LightRoom(
+    val id: String,
+    val name: String,
+    val lights: List<DeviceLight>,
+    val controllable: Boolean = true,
+    val on: Boolean? = lights.filter { it.available && it.on.fresh }.mapNotNull { it.on.value }
+        .takeIf { it.isNotEmpty() }?.any { it },
+)
 
 internal data class HeatingRoom(
     val id: String,
@@ -40,6 +48,7 @@ internal data class DashboardSnapshot(
     val rooms: List<HeatingRoom>,
     val outlets: List<DeviceLight>,
     val brokerConnected: Boolean?,
+    val zigbee2MqttHealthy: Boolean?,
     val hueReachable: Boolean?,
     val lightingRooms: List<LightRoom>,
 )
@@ -72,7 +81,10 @@ internal class HomeApi(url: String) {
         val lightingRooms = if (lighting != null) {
             List(lighting.length()) { index ->
                 val room = lighting.getJSONObject(index)
-                LightRoom(room.getString("id"), room.getString("name"), room.lights("lights"))
+                val lights = room.lights("lights")
+                val parsed = LightRoom(room.getString("id"), room.getString("name"), lights,
+                    room.optBoolean("controllable", true))
+                if (room.has("on")) parsed.copy(on = room.opt("on") as? Boolean) else parsed
             }
         } else {
             val knownLights = hue?.lights("lights").orEmpty() + outlets.filter { it.id == "poster" }
@@ -82,6 +94,7 @@ internal class HomeApi(url: String) {
             rooms = rooms,
             outlets = outlets,
             brokerConnected = snapshot.opt("brokerConnected") as? Boolean,
+            zigbee2MqttHealthy = snapshot.opt("zigbee2mqttHealthy") as? Boolean,
             hueReachable = if (hue?.optBoolean("configured") == true) hue.getBoolean("reachable") else null,
             lightingRooms = lightingRooms,
         )
@@ -158,6 +171,7 @@ private fun JSONObject.lights(field: String): List<DeviceLight> {
             power = item.reading("powerW") { getDouble("value") },
             dimmable = item.optBoolean("dimmable"),
             writable = item.optBoolean("writable"),
+            available = item.optBoolean("available", item.optJSONObject("on")?.optBoolean("fresh") == true),
         )
     }
 }

@@ -55,6 +55,7 @@ internal fun ServicesPreview(model: DashboardModel) {
         status("Home API", online),
         status("MQTT broker", current?.brokerConnected),
         status("Hue Bridge", current?.hueReachable),
+        status("Zigbee2MQTT", current?.zigbee2MqttHealthy),
     )
     val tools = if (model.api.requiresLanPermission) listOf(
         shortcut(model, "Media Library", "Audio and NFC", 4322),
