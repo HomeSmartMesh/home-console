@@ -13,12 +13,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,7 +53,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -64,6 +74,7 @@ private val Screen = Color(0xFFF4F3EC)
 private val Ink = Color(0xFF182A23)
 private val Muted = Color(0xFF43564D)
 private val Green = Color(0xFF176349)
+private val OnlineDot = Color(0xFF12A65B)
 private val Panel = Color(0xFFFCFCF7)
 
 class MainActivity : ComponentActivity() {
@@ -148,11 +159,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     Tab(selected == 1, onClick = { selected = 1 }, text = { Text("Lights") })
                 }
                 if (selected == 0) {
-                    Text("Living room", style = MaterialTheme.typography.titleLarge)
-                    DashboardPanels(wide,
-                        left = { modifier -> RoomCard(model, modifier) },
-                        right = { modifier -> HeatingDetails(model, modifier) },
-                    )
+                    HeatingRooms(model, wide)
                 } else {
                     DashboardPanels(wide,
                         left = { modifier -> Outlets(model, modifier) },
@@ -200,42 +207,130 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Dot(recent && allowed)
+        Dot(recent && allowed, activeColor = OnlineDot)
         Text(label, style = MaterialTheme.typography.labelLarge)
-        if (allowed && model.checkedAt != null) {
-            val prefix = if (recent) "Checked" else "Last reached"
-            Text("$prefix · ${age(model.checkedAt, model.now)}", color = Muted,
+        if (allowed && !recent && model.checkedAt != null) {
+            Text("Last reached · ${age(model.checkedAt, model.now)}", color = Muted,
                 style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
 @Composable
-private fun RoomCard(model: DashboardModel, modifier: Modifier) {
-    val room = model.snapshot?.room
-    Card(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFDCECE2), contentColor = Ink),
-    ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Room temperature", style = MaterialTheme.typography.titleMedium)
-            Text(room?.value?.let(::degrees) ?: "—", style = MaterialTheme.typography.displayMedium)
-            Freshness(room, model.now, model.current)
+private fun HeatingRooms(model: DashboardModel, wide: Boolean) {
+    var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val rooms = model.snapshot?.rooms.orEmpty()
+    if (rooms.isEmpty()) {
+        Text("Waiting for heating readings", color = Muted)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (wide) {
+            rooms.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { room ->
+                        RoomCard(room, model, expandedId == room.id, {
+                            expandedId = if (expandedId == room.id) null else room.id
+                        }, Modifier.weight(1f))
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        } else {
+            rooms.forEach { room ->
+                RoomCard(room, model, expandedId == room.id, {
+                    expandedId = if (expandedId == room.id) null else room.id
+                })
+            }
         }
     }
 }
 
 @Composable
-private fun HeatingDetails(model: DashboardModel, modifier: Modifier) {
-    val snapshot = model.snapshot
-    PanelCard("Thermostat", modifier) {
-        ReadingRow("Target temperature", snapshot?.target, model, ::degrees)
-        HorizontalDivider()
-        ReadingRow("Thermostat sensor", snapshot?.thermostat, model, ::degrees)
-        HorizontalDivider()
-        ReadingRow("Mode", snapshot?.mode, model) { it.replaceFirstChar(Char::uppercaseChar) }
+private fun RoomCard(
+    room: HeatingRoom,
+    model: DashboardModel,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val useThermostat = room.temperature.value == null && room.thermostat.value != null
+    val measured = if (useThermostat) room.thermostat else room.temperature
+    val comparison = compareTemperatures(measured, room.target, model.now, model.current)
+    Card(
+        modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel, contentColor = Ink),
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (expanded) "Hide ${room.name} details" else "Show ${room.name} details",
+                    onClick = onToggle,
+                )
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(room.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold)
+                Text(if (expanded) "−" else "+", color = Muted)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SummaryTemperature(if (useThermostat) "Thermostat sensor" else "Room",
+                    measured, model, Modifier.weight(1f))
+                SummaryTemperature("Target", room.target, model, Modifier.weight(1f))
+            }
+            TemperatureScale(comparison)
+        }
+        if (expanded) {
+            HorizontalDivider()
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (useThermostat) {
+                    ReadingRow("Room sensor", room.temperature, model, ::degrees, compact = true)
+                } else {
+                    ReadingRow("Thermostat sensor", room.thermostat, model, ::degrees, compact = true)
+                }
+                ReadingRow("Mode", room.mode, model,
+                    { it.replaceFirstChar(Char::uppercaseChar) }, compact = true)
+            }
+        }
     }
 }
+
+@Composable
+private fun SummaryTemperature(label: String, reading: Reading<Double>, model: DashboardModel, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = Muted, style = MaterialTheme.typography.labelLarge)
+        Text(reading.value?.let(::degrees) ?: "—", style = MaterialTheme.typography.titleLarge)
+        Freshness(reading, model.now, model.current, compact = true)
+    }
+}
+
+@Composable
+private fun TemperatureScale(comparison: ThermalComparison?) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(9.dp)) {
+            val radius = size.height / 2
+            val rounding = CornerRadius(radius, radius)
+            if (comparison == null) {
+                drawRoundRect(Color(0xFFDCE0D8), cornerRadius = rounding)
+            } else {
+                drawRoundRect(
+                    Brush.horizontalGradient(listOf(Color(0xFF72A6DF), Color(0xFFC9DFD1), Color(0xFFD77A6F))),
+                    cornerRadius = rounding,
+                )
+                val x = radius + (size.width - 2 * radius).coerceAtLeast(0f) * comparison.marker
+                drawCircle(Panel, radius, Offset(x, radius))
+                drawCircle(Ink, radius * 0.61f, Offset(x, radius))
+            }
+        }
+        Text(comparison?.label ?: "Comparison unavailable", color = Muted,
+            style = MaterialTheme.typography.labelMedium)
+    }
+}
+
 
 @Composable
 private fun Outlets(model: DashboardModel, modifier: Modifier) {
@@ -280,18 +375,24 @@ private fun PanelCard(title: String, modifier: Modifier, content: @Composable ()
 }
 
 @Composable
-private fun <T> ReadingRow(label: String, reading: Reading<T>?, model: DashboardModel, render: (T) -> String) {
+private fun <T> ReadingRow(
+    label: String,
+    reading: Reading<T>?,
+    model: DashboardModel,
+    render: (T) -> String,
+    compact: Boolean = false,
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Text(reading?.value?.let(render) ?: "—", style = MaterialTheme.typography.titleMedium)
         }
-        Freshness(reading, model.now, model.current)
+        Freshness(reading, model.now, model.current, compact)
     }
 }
 
 @Composable
-private fun Freshness(reading: Reading<*>?, now: Long, current: Boolean) {
+private fun Freshness(reading: Reading<*>?, now: Long, current: Boolean, compact: Boolean = false) {
     val known = reading?.value != null
     val verified = known && current && reading?.fresh == true
     val recent = isFreshReading(reading, now, current)
@@ -309,14 +410,14 @@ private fun Freshness(reading: Reading<*>?, now: Long, current: Boolean) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Dot(recent)
-        Text(listOfNotNull(status, timing, source).joinToString(" · "), color = Muted,
+        Text(if (compact) timing else listOfNotNull(status, timing, source).joinToString(" · "), color = Muted,
             style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-private fun Dot(green: Boolean) {
-    Box(Modifier.size(8.dp).background(if (green) Green else Color(0xFF767D72), CircleShape))
+private fun Dot(green: Boolean, activeColor: Color = Green) {
+    Box(Modifier.size(8.dp).background(if (green) activeColor else Color(0xFF767D72), CircleShape))
 }
 
 private fun degrees(value: Double): String = String.format(Locale.getDefault(), "%.1f °C", value)

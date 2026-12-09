@@ -17,11 +17,17 @@ internal data class Reading<T>(
 
 internal data class DeviceLight(val id: String, val name: String, val on: Reading<Boolean>)
 
-internal data class DashboardSnapshot(
-    val room: Reading<Double>,
+internal data class HeatingRoom(
+    val id: String,
+    val name: String,
+    val temperature: Reading<Double>,
     val target: Reading<Double>,
     val thermostat: Reading<Double>,
     val mode: Reading<String>,
+)
+
+internal data class DashboardSnapshot(
+    val rooms: List<HeatingRoom>,
     val outlets: List<DeviceLight>,
     val hueReachable: Boolean?,
     val hueLights: List<DeviceLight>,
@@ -45,13 +51,13 @@ internal class HomeApi(url: String) {
 
     suspend fun snapshot(network: Network?): DashboardSnapshot {
         val snapshot = request(network, "state")
-        val heating = snapshot.getJSONObject("heating")
+        val heating = snapshot.optJSONArray("heatingRooms")
+        val rooms = if (heating == null) listOf(snapshot.getJSONObject("heating").room()) else {
+            List(heating.length()) { index -> heating.getJSONObject(index).room() }
+        }
         val hue = snapshot.optJSONObject("hue")
         return DashboardSnapshot(
-            room = heating.reading("temperatureC") { getDouble("value") },
-            target = heating.reading("targetC") { getDouble("value") },
-            thermostat = heating.reading("thermostatC") { getDouble("value") },
-            mode = heating.reading("mode") { getString("value") },
+            rooms = rooms,
             outlets = snapshot.lights("outlets"),
             hueReachable = if (hue?.optBoolean("configured") == true) hue.getBoolean("reachable") else null,
             hueLights = hue?.lights("lights").orEmpty(),
@@ -78,6 +84,15 @@ internal class HomeApi(url: String) {
             }
         }
 }
+
+private fun JSONObject.room() = HeatingRoom(
+    id = optString("id", "livingroom"),
+    name = optString("name", "Living room"),
+    temperature = reading("temperatureC") { getDouble("value") },
+    target = reading("targetC") { getDouble("value") },
+    thermostat = reading("thermostatC") { getDouble("value") },
+    mode = reading("mode") { getString("value") },
+)
 
 private fun <T> JSONObject.reading(field: String, value: JSONObject.() -> T): Reading<T> {
     val reading = optJSONObject(field) ?: return Reading(null)

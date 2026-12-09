@@ -12,15 +12,30 @@ def reading(value, timestamp=STARTED, source="device", fresh=True):
     return {"value": value, "observedAt": timestamp, "timestampSource": source, "fresh": fresh}
 
 
+def room(room_id, name, measured, target, thermostat):
+    return {
+        "id": room_id,
+        "name": name,
+        "temperatureC": reading(measured, STARTED - 180) if measured is not None
+        else reading(None, None, "unknown", fresh=False),
+        "targetC": reading(target, STARTED - 60),
+        "thermostatC": reading(thermostat, STARTED - 120),
+        "mode": reading("auto", STARTED - 120),
+    }
+
+
 def snapshot():
+    rooms = [
+        room("livingroom", "Living room", 20.5, 21.0, 21.6),
+        room("bedroom", "Bedroom", 16.8, 19.0, 18.0),
+        room("kitchen", "Kitchen", 22.8, 21.0, 22.4),
+        room("bathroom", "Bathroom", None, 21.0, 20.3),
+        room("office", "Office", 20.2, 20.0, 20.7),
+    ]
     return {
         "brokerConnected": True,
-        "heating": {
-            "temperatureC": reading(20.5, STARTED - 180),
-            "targetC": reading(21.0),
-            "thermostatC": reading(21.6, STARTED - 120),
-            "mode": reading("auto", STARTED - 120),
-        },
+        "heating": rooms[0],
+        "heatingRooms": rooms,
         "outlets": [
             {"id": "poster", "name": "Poster Light", "on": reading(True, source="server")},
             {"id": "sonos-front", "name": "Sonos Front", "on": reading(False, STARTED - 10_800, fresh=False)},
