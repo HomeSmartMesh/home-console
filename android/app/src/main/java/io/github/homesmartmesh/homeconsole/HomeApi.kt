@@ -1,5 +1,6 @@
 package io.github.homesmartmesh.homeconsole
 
+import android.net.Network
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -38,12 +39,12 @@ internal class HomeApi(url: String) {
             origin.fragment == null && origin.path in listOf("", "/")) { "Invalid Silent origin" }
     }
 
-    suspend fun health() {
-        request("health").getBoolean("brokerConnected")
+    suspend fun health(network: Network?) {
+        request(network, "health").getBoolean("brokerConnected")
     }
 
-    suspend fun snapshot(): DashboardSnapshot {
-        val snapshot = request("state")
+    suspend fun snapshot(network: Network?): DashboardSnapshot {
+        val snapshot = request(network, "state")
         val heating = snapshot.getJSONObject("heating")
         val hue = snapshot.optJSONObject("hue")
         return DashboardSnapshot(
@@ -57,22 +58,25 @@ internal class HomeApi(url: String) {
         )
     }
 
-    private suspend fun request(route: String): JSONObject = withContext(Dispatchers.IO) {
-        val connection = (origin.resolve("/api/home/v1/$route").toURL()
-            .openConnection() as HttpURLConnection).apply {
-            connectTimeout = 3_000
-            readTimeout = 4_000
-            instanceFollowRedirects = false
-            setRequestProperty("Accept", "application/json")
+    private suspend fun request(network: Network?, route: String): JSONObject =
+        withContext(Dispatchers.IO) {
+            val url = origin.resolve("/api/home/v1/$route").toURL()
+            val connection = (if (network == null) url.openConnection() else network.openConnection(url))
+                as HttpURLConnection
+            connection.apply {
+                connectTimeout = 3_000
+                readTimeout = 4_000
+                instanceFollowRedirects = false
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val status = connection.responseCode
+                if (status != 200) throw IOException("Silent returned HTTP $status")
+                connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+            } finally {
+                connection.disconnect()
+            }
         }
-        try {
-            val status = connection.responseCode
-            if (status != 200) throw IOException("Silent returned HTTP $status")
-            connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-        } finally {
-            connection.disconnect()
-        }
-    }
 }
 
 private fun <T> JSONObject.reading(field: String, value: JSONObject.() -> T): Reading<T> {

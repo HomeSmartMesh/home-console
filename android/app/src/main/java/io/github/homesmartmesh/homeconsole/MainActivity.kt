@@ -3,6 +3,7 @@ package io.github.homesmartmesh.homeconsole
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -56,6 +57,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import java.util.Locale
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 private val Screen = Color(0xFFF4F3EC)
@@ -105,7 +107,15 @@ class MainActivity : ComponentActivity() {
             checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
         if (allowed && observation == null) {
             observation = lifecycleScope.launch {
-                repeatOnLifecycle(Lifecycle.State.STARTED) { model.observeForeground() }
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    if (model.api.requiresLanPermission) {
+                        lanNetworks(getSystemService(ConnectivityManager::class.java)).collectLatest { network ->
+                            if (network == null) model.waitForLan() else model.observeForeground(network)
+                        }
+                    } else {
+                        model.observeForeground(null)
+                    }
+                }
             }
         } else if (!allowed) {
             observation?.cancel()
@@ -178,6 +188,8 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean) {
     val recent = model.reachable == true && isRecent(model.checkedAt, model.now)
     val label = when {
         !allowed -> "Access needed"
+        model.needsLan -> "Connect to home Wi-Fi"
+        model.certificateError -> "Silent certificate error"
         recent -> "Silent online"
         model.reachable == false -> "Silent unavailable"
         else -> "Checking Silent"
