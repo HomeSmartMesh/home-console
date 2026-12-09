@@ -57,6 +57,15 @@ internal data class HeatingRoomControl(
 
 internal data class HeatingAwayControl(val targetC: Double, val writable: Boolean)
 
+internal data class SocketMeter(
+    val id: String, val name: String, val room: String, val power: Reading<Double>,
+    val on: Reading<Boolean>, val relayStatus: Reading<String>, val configured: Boolean,
+)
+
+internal data class EnergyTotal(val kWh: Double, val partial: Boolean)
+internal data class MeterHistory(val day: EnergyTotal?, val month: EnergyTotal?, val trend: List<Double?>)
+internal data class SocketHistory(val available: Boolean, val meters: Map<String, MeterHistory>, val end: Long? = null)
+
 internal data class DashboardSnapshot(
     val rooms: List<HeatingRoom>,
     val outlets: List<DeviceLight>,
@@ -65,6 +74,7 @@ internal data class DashboardSnapshot(
     val hueReachable: Boolean?,
     val lightingRooms: List<LightRoom>,
     val heatingAway: HeatingAwayControl?,
+    val socketMeters: List<SocketMeter>?,
 )
 
 internal class HomeApi(url: String) {
@@ -120,10 +130,33 @@ internal class HomeApi(url: String) {
             zigbee2MqttHealthy = snapshot.opt("zigbee2mqttHealthy") as? Boolean,
             hueReachable = if (hue?.optBoolean("configured") == true) hue.getBoolean("reachable") else null,
             lightingRooms = lightingRooms,
+            socketMeters = snapshot.optJSONArray("socketMeters")?.let { meters ->
+                List(meters.length()) { index ->
+                    val meter = meters.getJSONObject(index)
+                    SocketMeter(meter.getString("id"), meter.getString("name"), meter.getString("room"),
+                        meter.reading("powerW") { getDouble("value") }, meter.reading("on") { getBoolean("value") },
+                        meter.reading("relayStatus") { getString("value") }, meter.optBoolean("configured"))
+                }
+            },
             heatingAway = snapshot.optJSONObject("heatingAway")?.let {
                 if (it.isNull("targetC")) null else HeatingAwayControl(it.getDouble("targetC"), it.optBoolean("writable"))
             },
         )
+    }
+
+    suspend fun socketHistory(network: Network?): SocketHistory {
+        val result = request(network, "sockets/history")
+        val entries = result.getJSONArray("meters")
+        val meters = (0 until entries.length()).associate { index ->
+            val item = entries.getJSONObject(index)
+            val trend = item.getJSONArray("trendW")
+            item.getString("id") to MeterHistory(
+                item.energy("day"), item.energy("month"),
+                List(trend.length()) { if (trend.isNull(it)) null else trend.getDouble(it) },
+            )
+        }
+        val end = if (result.isNull("end")) null else result.getLong("end")
+        return SocketHistory(result.optBoolean("available"), meters, end)
     }
 
     suspend fun changeLighting(
@@ -159,6 +192,7 @@ internal class HomeApi(url: String) {
             connection.apply {
                 connectTimeout = 3_000
                 readTimeout = when {
+                    route == "sockets/history" -> 19_000
                     body == null -> 4_000
                     route == "heating/commands" -> 38_000
                     else -> 28_000
@@ -227,3 +261,6 @@ private fun JSONObject.lights(field: String): List<DeviceLight> {
         )
     }
 }
+
+private fun JSONObject.energy(field: String): EnergyTotal? =
+    optJSONObject(field)?.let { EnergyTotal(it.getDouble("kWh"), it.optBoolean("partial")) }

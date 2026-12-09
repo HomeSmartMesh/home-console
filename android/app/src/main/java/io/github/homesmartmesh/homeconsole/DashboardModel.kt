@@ -5,13 +5,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import javax.net.ssl.SSLException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,6 +37,10 @@ internal class DashboardModel : ViewModel() {
     var heatingFeedback by mutableStateOf<String?>(null)
         private set
     private var queuedHeating: HeatingEdit? = null
+
+    var showingSockets by mutableStateOf(false)
+    var socketHistory by mutableStateOf<SocketHistory?>(null)
+        private set
 
     var reachable by mutableStateOf<Boolean?>(null)
         private set
@@ -59,11 +66,30 @@ internal class DashboardModel : ViewModel() {
         current = false
     }
 
-    suspend fun observeForeground(network: Network?) {
+    suspend fun observeForeground(network: Network?): Unit = coroutineScope {
         activeNetwork = network
         needsLan = false
         current = false
         refreshHealth(network)
+        launch {
+            snapshotFlow { showingSockets && current }.collectLatest { visible ->
+                if (!visible) return@collectLatest
+                while (true) {
+                    try {
+                        val history = api.socketHistory(network)
+                        currentCoroutineContext().ensureActive()
+                        socketHistory = history
+                    } catch (_: IOException) {
+                        currentCoroutineContext().ensureActive()
+                        socketHistory = SocketHistory(false, emptyMap())
+                    } catch (_: JSONException) {
+                        currentCoroutineContext().ensureActive()
+                        socketHistory = SocketHistory(false, emptyMap())
+                    }
+                    delay(if (socketHistory?.available == true) 300_000 else 30_000)
+                }
+            }
+        }
         while (true) {
             refreshState(network)
             delay(12_000)

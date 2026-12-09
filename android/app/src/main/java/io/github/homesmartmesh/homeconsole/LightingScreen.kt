@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 private val SurfaceColor = Color(0xFFFCFCF7)
@@ -319,40 +318,6 @@ private fun lightStatus(on: Boolean?) = when (on) {
     true -> "On"
     false -> "Off"
     null -> "Unavailable"
-}
-
-@Composable
-internal fun SocketsScreen(model: DashboardModel) {
-    val snapshot = model.snapshot
-    val lightIds = snapshot?.lightingRooms.orEmpty().flatMap { it.lights }.map { it.id }.toSet()
-    val sockets = snapshot?.outlets.orEmpty().filterNot { it.id == "poster" || it.id in lightIds }
-    if (sockets.isEmpty()) {
-        Text("Waiting for socket readings", color = SecondaryText)
-        return
-    }
-    sockets.forEach { socket ->
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(socket.name, style = MaterialTheme.typography.titleMedium)
-                    Text(when (socket.on.value) { true -> "On"; false -> "Off"; null -> "Unknown" },
-                        color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    val watts = socket.power.value
-                    if (watts != null) {
-                        val format = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
-                        Text("${format.format(watts)} W", style = MaterialTheme.typography.titleMedium)
-                    } else {
-                        Text("No power reading", color = SecondaryText, style = MaterialTheme.typography.bodySmall)
-                    }
-                    LightAge(listOf(if (watts == null) socket.on else socket.power), model)
-                }
-            }
-        }
-    }
 }
 
 @Composable

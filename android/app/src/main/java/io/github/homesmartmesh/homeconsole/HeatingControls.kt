@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,9 +35,17 @@ import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 
-private val ControlGreen = Color(0xFF176349)
-private val ControlBorder = Color(0xFFBBCBC0)
-private val ControlText = Color(0xFF40544A)
+private val Cool = Color(0xFF245EAA)
+private val Mild = Color(0xFF655E77)
+private val Warm = Color(0xFFA23E39)
+private val ControlText = Color(0xFF4F5869)
+private val ControlPanel = Color(0xFFF9F9FC)
+
+private fun temperatureAccent(target: Double): Color = if (target <= 19) {
+    lerp(Cool, Mild, ((target - 16) / 3).coerceIn(0.0, 1.0).toFloat())
+} else {
+    lerp(Mild, Warm, ((target - 19) / 3).coerceIn(0.0, 1.0).toFloat())
+}
 
 @Composable
 internal fun HeatingAway(model: DashboardModel) {
@@ -64,6 +73,7 @@ internal fun RoomHeatingControls(room: HeatingRoom, model: DashboardModel) {
     val base = pending?.targetC ?: room.target.value
     var draft by remember(room.id) { mutableStateOf<Float?>(null) }
     val displayed = draft?.toDouble() ?: base
+    val accent = temperatureAccent(displayed ?: 19.0)
     val shape = RoundedCornerShape(12.dp)
 
     fun submit(value: Double) {
@@ -81,12 +91,14 @@ internal fun RoomHeatingControls(room: HeatingRoom, model: DashboardModel) {
             verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { base?.let { submit(it - 1) } },
                 enabled = enabled && base != null && base - 1 >= control.minC, shape = shape, contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Cool),
                 modifier = Modifier.size(60.dp, 52.dp).semantics { contentDescription = "Lower ${room.name} by 1 degree" }) {
                 Text("−", style = MaterialTheme.typography.headlineSmall)
             }
-            Text(displayed?.let(::temperatureLabel) ?: "—", style = MaterialTheme.typography.headlineMedium)
+            Text(displayed?.let(::temperatureLabel) ?: "—", color = accent, style = MaterialTheme.typography.headlineMedium)
             OutlinedButton(onClick = { base?.let { submit(it + 1) } },
                 enabled = enabled && base != null && base + 1 <= control.maxC, shape = shape, contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Warm),
                 modifier = Modifier.size(60.dp, 52.dp).semantics { contentDescription = "Raise ${room.name} by 1 degree" }) {
                 Text("+", style = MaterialTheme.typography.headlineSmall)
             }
@@ -104,23 +116,26 @@ internal fun RoomHeatingControls(room: HeatingRoom, model: DashboardModel) {
                 }
             },
             valueRange = control.minC.toFloat()..control.maxC.toFloat(), steps = steps,
-            colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
+                inactiveTrackColor = Color(0xFFD9DDE6), activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
             enabled = enabled, modifier = Modifier.semantics { contentDescription = "${room.name} target temperature" },
         )
         if (control.presets.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 control.presets.forEach { preset ->
                     val selected = preset.targetC == base
+                    val presetColor = temperatureAccent(preset.targetC)
                     Surface(
                         modifier = Modifier.weight(1f).heightIn(min = 50.dp)
                             .clickable(enabled = enabled, role = Role.Button) { submit(preset.targetC) },
-                        shape = shape, color = if (selected) Color(0xFFDCECE2) else Color(0xFFF9FBF7),
-                        border = BorderStroke(1.dp, if (selected) ControlGreen else ControlBorder),
+                        shape = shape, color = lerp(ControlPanel, presetColor, if (selected) 0.18f else 0.08f),
+                        contentColor = presetColor,
+                        border = BorderStroke(1.dp, lerp(ControlPanel, presetColor, if (selected) 1f else 0.48f)),
                     ) {
                         Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(preset.name, style = MaterialTheme.typography.labelMedium)
-                            Text(temperatureLabel(preset.targetC), color = ControlText,
+                            Text(temperatureLabel(preset.targetC),
                                 style = MaterialTheme.typography.labelSmall)
                         }
                     }

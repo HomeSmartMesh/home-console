@@ -49,6 +49,42 @@ PRESETS = {
 }
 
 
+def meter(entity, name, room_name, watts=None, configured=True):
+    return {
+        "id": entity, "name": name, "room": room_name, "configured": configured,
+        "powerW": reading(watts) if watts is not None else reading(None, None, "unknown", fresh=False),
+    }
+
+
+SOCKETS = [
+    meter("washing-machine", "Washing machine", "Bathroom", 0),
+    meter("dryer", "Dryer", "Bathroom", 0),
+    meter("dishwasher", "Dishwasher", "Kitchen", 0),
+    meter("microwave", "Microwave", "Kitchen", 0),
+    meter("fridge", "Fridge", "Kitchen", configured=False),
+    meter("freezer", "Freezer", "Kitchen", configured=False),
+    meter("wifi-mesh", "Wi-Fi mesh", "Living room", 5),
+    meter("routers-servers", "Routers and servers", "Living room", 13),
+    meter("pc", "PC", "Office", 72.5),
+]
+
+
+def socket_history():
+    varying = [0, 0, 0, 5, 800, 450, None, 2, 0, 0, 320, 25] * 2
+    with_history = {
+        "washing-machine": (0.32, 6.28, varying),
+        "dryer": (0.46, 8.53, varying[-7:] + varying[:-7]),
+        "dishwasher": (0.68, 13.77, varying[8:] + varying[:8]),
+        "pc": (0.24, 4.42, [65, 72, 0, 102, 43, 62] * 4),
+        "wifi-mesh": (0.12, 3.60, []),
+        "routers-servers": (0.32, 9.83, []),
+    }
+    return {"available": True, "end": int(time.time()) // 3600 * 3600, "meters": [
+        {"id": entity, "day": {"kWh": day, "partial": False}, "month": {"kWh": month, "partial": False},
+         "trendW": trend} for entity, (day, month, trend) in with_history.items()
+    ]}
+
+
 def snapshot():
     rooms = [
         room("livingroom", "Living room", 20.5, 21.0, 21.6),
@@ -70,6 +106,7 @@ def snapshot():
         "heating": rooms[0],
         "heatingAway": {"targetC": 12, "writable": True},
         "heatingRooms": rooms,
+        "socketMeters": SOCKETS,
         "lightingRooms": LIGHTING,
         "outlets": [
             {"id": "poster", "name": "Poster Light", "on": reading(True, source="server")},
@@ -93,6 +130,8 @@ class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/home/v1/health":
             data = {"brokerConnected": True}
+        elif self.path == "/api/home/v1/sockets/history":
+            data = socket_history()
         elif self.path == "/api/home/v1/state":
             with LOCK:
                 body = json.dumps(snapshot()).encode()

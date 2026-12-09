@@ -51,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -155,6 +156,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
     val servicesScroll = rememberScrollState()
     val batteriesScroll = rememberScrollState()
     val snackbar = remember { SnackbarHostState() }
+    SideEffect { model.showingSockets = selected == 2 && toolsScreen == null }
     val message = if (toolsScreen != null) null else when (selected) {
         0 -> model.heatingFeedback
         1 -> model.lightingFeedback
@@ -305,7 +307,7 @@ private fun RoomCard(
     val comparison = compareTemperatures(measured, room.target, model.now, model.current)
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp),
-        border = BorderStroke(1.dp, if (expanded) Color(0xFF829B8A) else Color(0xFFE0E4D9)),
+        border = BorderStroke(1.dp, if (expanded) Color(0xFFA0AAB9) else Color(0xFFE0E4D9)),
         colors = CardDefaults.cardColors(containerColor = Panel, contentColor = Ink),
     ) {
         Column(
@@ -332,11 +334,11 @@ private fun RoomCard(
             TemperatureScale(comparison)
         }
         if (expanded) {
-            HorizontalDivider(color = Color(0xFFBCCEC0))
-            Column(Modifier.fillMaxWidth().background(Color(0xFFEDF3EA)).padding(horizontal = 12.dp, vertical = 10.dp),
+            HorizontalDivider(color = Color(0xFFD4D9E2))
+            Column(Modifier.fillMaxWidth().background(Color(0xFFF0F1F4)).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 RoomHeatingControls(room, model)
-                HorizontalDivider(color = Color(0xFFD4DED0))
+                HorizontalDivider(color = Color(0xFFDDE0E8))
                 if (useThermostat) {
                     ReadingRow("Room sensor", room.temperature, model, ::degrees, compact = true)
                 } else {
