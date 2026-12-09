@@ -24,6 +24,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -40,10 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,23 +60,25 @@ internal fun LightingScreen(model: DashboardModel) {
     val snapshot = model.snapshot
     val rooms = snapshot?.lightingRooms.orEmpty()
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val pending = model.lightingPending
-    val enabled = model.current && pending == null
-    Button(
-        onClick = { model.changeLighting("all", "", "on", false, "All lights off") },
-        enabled = enabled && rooms.any { room -> room.lights.any { it.writable } },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF853B36)),
-        shape = RoundedCornerShape(14.dp),
-    ) {
-        ControlPictogram("M12 3V11 M7 6A8 8 0 1 0 17 6", androidx.compose.material3.LocalContentColor.current,
-            Modifier.size(21.dp))
-        Text("All lights off", Modifier.padding(start = 9.dp), style = MaterialTheme.typography.titleMedium)
-    }
-    val feedback = pending ?: model.lightingFeedback
-    if (feedback != null) {
-        Text(feedback, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            color = SecondaryText, style = MaterialTheme.typography.bodyMedium)
+    val enabled = model.current
+    Box(Modifier.fillMaxWidth()) {
+        Button(
+            onClick = { model.changeLighting("all", "", "on", false, "All lights off") },
+            enabled = enabled && rooms.any { room -> room.lights.any { it.writable } },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF191B1A)),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            ControlPictogram("M12 3V11 M7 6A8 8 0 1 0 17 6", androidx.compose.material3.LocalContentColor.current,
+                Modifier.size(21.dp))
+            Text("All lights off", Modifier.padding(start = 9.dp), style = MaterialTheme.typography.titleMedium)
+        }
+        if (model.lightingPending != null) {
+            LinearProgressIndicator(
+                Modifier.align(Alignment.BottomCenter).padding(horizontal = 18.dp)
+                    .fillMaxWidth().height(2.dp),
+            )
+        }
     }
     if (rooms.isEmpty()) {
         Text("Waiting for room lighting", color = SecondaryText)

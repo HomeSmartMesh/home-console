@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,12 +42,15 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -149,6 +153,15 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
     val lightsScroll = rememberScrollState()
     val socketsScroll = rememberScrollState()
     val servicesScroll = rememberScrollState()
+    val snackbar = remember { SnackbarHostState() }
+    val message = if (showServices) null else when (selected) {
+        0 -> model.heatingFeedback
+        1 -> model.lightingFeedback
+        else -> null
+    }
+    LaunchedEffect(message) {
+        if (message != null) snackbar.showSnackbar(message)
+    }
     val scroll = when {
         showServices -> servicesScroll
         selected == 0 -> heatingScroll
@@ -203,6 +216,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     }
                 }
             }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp, start = 10.dp, end = 10.dp))
         }
     }
 }
@@ -251,7 +265,8 @@ private fun HeatingRooms(model: DashboardModel, wide: Boolean) {
         Text("Waiting for heating readings", color = Muted)
         return
     }
-    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        HeatingAway(model)
         if (wide) {
             rooms.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -285,7 +300,8 @@ private fun RoomCard(
     val measured = if (useThermostat) room.thermostat else room.temperature
     val comparison = compareTemperatures(measured, room.target, model.now, model.current)
     Card(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp),
+        border = BorderStroke(1.dp, if (expanded) Color(0xFF829B8A) else Color(0xFFE0E4D9)),
         colors = CardDefaults.cardColors(containerColor = Panel, contentColor = Ink),
     ) {
         Column(
@@ -312,8 +328,11 @@ private fun RoomCard(
             TemperatureScale(comparison)
         }
         if (expanded) {
-            HorizontalDivider()
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            HorizontalDivider(color = Color(0xFFBCCEC0))
+            Column(Modifier.fillMaxWidth().background(Color(0xFFEDF3EA)).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                RoomHeatingControls(room, model)
+                HorizontalDivider(color = Color(0xFFD4DED0))
                 if (useThermostat) {
                     ReadingRow("Room sensor", room.temperature, model, ::degrees, compact = true)
                 } else {

@@ -4,6 +4,7 @@ import android.net.Network
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -42,7 +43,16 @@ internal data class HeatingRoom(
     val target: Reading<Double>,
     val thermostat: Reading<Double>,
     val mode: Reading<String>,
+    val control: HeatingRoomControl?,
 )
+
+internal data class HeatingPreset(val name: String, val targetC: Double)
+
+internal data class HeatingRoomControl(
+    val minC: Double, val maxC: Double, val stepC: Double, val presets: List<HeatingPreset>, val writable: Boolean,
+)
+
+internal data class HeatingAwayControl(val targetC: Double, val writable: Boolean)
 
 internal data class DashboardSnapshot(
     val rooms: List<HeatingRoom>,
@@ -51,6 +61,7 @@ internal data class DashboardSnapshot(
     val zigbee2MqttHealthy: Boolean?,
     val hueReachable: Boolean?,
     val lightingRooms: List<LightRoom>,
+    val heatingAway: HeatingAwayControl?,
 )
 
 internal class HomeApi(url: String) {
@@ -97,6 +108,9 @@ internal class HomeApi(url: String) {
             zigbee2MqttHealthy = snapshot.opt("zigbee2mqttHealthy") as? Boolean,
             hueReachable = if (hue?.optBoolean("configured") == true) hue.getBoolean("reachable") else null,
             lightingRooms = lightingRooms,
+            heatingAway = snapshot.optJSONObject("heatingAway")?.let {
+                if (it.isNull("targetC")) null else HeatingAwayControl(it.getDouble("targetC"), it.optBoolean("writable"))
+            },
         )
     }
 
@@ -111,6 +125,20 @@ internal class HomeApi(url: String) {
         return unconfirmed to results.length()
     }
 
+    suspend fun setHeating(network: Network?, roomId: String?, targetC: Double): Map<String, String> {
+        val body = JSONObject().put("requestId", UUID.randomUUID().toString())
+        if (roomId == null) {
+            body.put("scope", "away")
+        } else {
+            body.put("scope", "room").put("id", roomId).put("valueC", targetC)
+        }
+        val results = request(network, "heating/commands", body).getJSONArray("results")
+        return (0 until results.length()).associate {
+            val result = results.getJSONObject(it)
+            result.getString("id") to result.getString("status")
+        }
+    }
+
     private suspend fun request(network: Network?, route: String, body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {
             val url = origin.resolve("/api/home/v1/$route").toURL()
@@ -118,7 +146,11 @@ internal class HomeApi(url: String) {
                 as HttpURLConnection
             connection.apply {
                 connectTimeout = 3_000
-                readTimeout = if (body == null) 4_000 else 28_000
+                readTimeout = when {
+                    body == null -> 4_000
+                    route == "heating/commands" -> 38_000
+                    else -> 28_000
+                }
                 instanceFollowRedirects = false
                 setRequestProperty("Accept", "application/json")
             }
@@ -147,6 +179,14 @@ private fun JSONObject.room() = HeatingRoom(
     target = reading("targetC") { getDouble("value") },
     thermostat = reading("thermostatC") { getDouble("value") },
     mode = reading("mode") { getString("value") },
+    control = optJSONObject("control")?.let { control ->
+        val presets = control.getJSONArray("presets")
+        HeatingRoomControl(control.getDouble("minC"), control.getDouble("maxC"), control.getDouble("stepC"),
+            List(presets.length()) { index ->
+                val preset = presets.getJSONObject(index)
+                HeatingPreset(preset.getString("name"), preset.getDouble("targetC"))
+            }, control.optBoolean("writable"))
+    },
 )
 
 private fun <T> JSONObject.reading(field: String, value: JSONObject.() -> T): Reading<T> {

@@ -40,6 +40,13 @@ LIGHTING = [
      "lights": [lamp("hue:2", "Bed lamp", True, 50), lamp("poster", "Poster Light", True)]},
 ]
 LOCK = Lock()
+HEATING_TARGETS = {}
+PRESETS = {
+    "livingroom": [("Unoccupied", 16), ("Cosy", 19), ("Warm", 21)],
+    "bedroom": [("Day", 18), ("Night", 21)],
+    "kitchen": [("Unoccupied", 16), ("Warm", 20)],
+    "office": [("Cold", 16), ("Cosy", 20), ("Warm", 22)],
+}
 
 
 def snapshot():
@@ -50,9 +57,18 @@ def snapshot():
         room("bathroom", "Bathroom", None, 21.0, 20.3),
         room("office", "Office", 20.2, 20.0, 20.7),
     ]
+    for zone in rooms:
+        entity = zone["id"]
+        zone["control"] = {
+            "minC": 5, "maxC": 27, "stepC": 0.5, "writable": True,
+            "presets": [{"name": name, "targetC": value} for name, value in PRESETS.get(entity, [])],
+        }
+        if entity in HEATING_TARGETS:
+            zone["targetC"] = reading(HEATING_TARGETS[entity], int(time.time()))
     return {
         "brokerConnected": True,
         "heating": rooms[0],
+        "heatingAway": {"targetC": 12, "writable": True},
         "heatingRooms": rooms,
         "lightingRooms": LIGHTING,
         "outlets": [
@@ -87,10 +103,21 @@ class Fixture(BaseHTTPRequestHandler):
         self.respond(json.dumps(data).encode())
 
     def do_POST(self):
+        command = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/api/home/v1/heating/commands":
+            with LOCK:
+                away = command["scope"] == "away"
+                entities = [room["id"] for room in snapshot()["heatingRooms"]] if away else [command["id"]]
+                value = 12 if away else command["valueC"]
+                HEATING_TARGETS.update(dict.fromkeys(entities, value))
+            self.respond(json.dumps({"results": [
+                {"id": entity, "status": "confirmed"} for entity in entities
+            ]}).encode())
+            return
         if self.path != "/api/home/v1/lighting/commands":
             self.send_error(404)
             return
-        command = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        time.sleep(3)  # Keep a visible in-flight window for the UI layout check.
         scope, entity, field, value = (command[key] for key in ("scope", "id", "field", "value"))
         with LOCK:
             results = []

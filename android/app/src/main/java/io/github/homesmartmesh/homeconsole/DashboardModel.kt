@@ -17,6 +17,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONException
 
+internal data class HeatingEdit(val roomId: String?, val targetC: Double)
+
 internal class DashboardModel : ViewModel() {
     val api = HomeApi(BuildConfig.HOME_API_ORIGIN)
     private val refreshLock = Mutex()
@@ -26,6 +28,12 @@ internal class DashboardModel : ViewModel() {
         private set
     var lightingFeedback by mutableStateOf<String?>(null)
         private set
+
+    var heatingPending by mutableStateOf<HeatingEdit?>(null)
+        private set
+    var heatingFeedback by mutableStateOf<String?>(null)
+        private set
+    private var queuedHeating: HeatingEdit? = null
 
     var reachable by mutableStateOf<Boolean?>(null)
         private set
@@ -94,6 +102,51 @@ internal class DashboardModel : ViewModel() {
                 } finally {
                     lightingPending = null
                 }
+            }
+        }
+    }
+
+    fun setHeating(roomId: String?, targetC: Double) {
+        if (!current) return
+        val requested = HeatingEdit(roomId, targetC)
+        val pending = heatingPending
+        if (pending != null) {
+            if (roomId != null && pending.roomId == roomId) {
+                queuedHeating = requested
+                heatingPending = requested
+            }
+            return
+        }
+        val network = activeNetwork
+        queuedHeating = requested
+        heatingPending = requested
+        heatingFeedback = null
+        viewModelScope.launch {
+            try {
+                delay(180)
+                while (current && activeNetwork == network) {
+                    val next = queuedHeating ?: break
+                    queuedHeating = null
+                    val results = api.setHeating(network, next.roomId, next.targetC)
+                    if (current && activeNetwork == network) refreshState(network)
+                    val unconfirmed = results.filterValues { it != "confirmed" }.keys
+                    if (unconfirmed.isNotEmpty()) {
+                        val rooms = snapshot?.rooms.orEmpty()
+                        heatingFeedback = "Unconfirmed: " + unconfirmed.joinToString { id ->
+                            rooms.firstOrNull { it.id == id }?.name ?: id
+                        }
+                        break
+                    }
+                    if (next.roomId == null) heatingFeedback = "Away set in ${results.size} rooms"
+                    if (queuedHeating == next) queuedHeating = null
+                }
+            } catch (_: IOException) {
+                heatingFeedback = "Silent could not confirm the heating change"
+            } catch (_: JSONException) {
+                heatingFeedback = "Silent could not confirm the heating change"
+            } finally {
+                queuedHeating = null
+                heatingPending = null
             }
         }
     }
