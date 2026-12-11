@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -66,8 +67,12 @@ internal fun HeatingAway(model: DashboardModel) {
 }
 
 @Composable
-internal fun RoomHeatingControls(room: HeatingRoom, model: DashboardModel) {
-    val control = room.control ?: return
+internal fun RoomHeatingControls(room: HeatingRoom, model: DashboardModel, onDiagnostics: () -> Unit) {
+    val control = room.control
+    if (control == null) {
+        RoomDiagnosticsButton(onDiagnostics)
+        return
+    }
     val pending = model.heatingPending?.takeIf { it.roomId == room.id }
     val enabled = model.current && (pending != null || (control.writable && model.heatingPending == null))
     val base = pending?.targetC ?: room.target.value
@@ -83,9 +88,11 @@ internal fun RoomHeatingControls(room: HeatingRoom, model: DashboardModel) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Set temperature", style = MaterialTheme.typography.titleMedium)
-            Text(if (pending != null) "Updating…" else "", color = ControlText,
-                style = MaterialTheme.typography.labelMedium)
+            Text("Set target", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            if (pending != null) {
+                Text("Updating…", color = ControlText, style = MaterialTheme.typography.labelMedium)
+            }
+            RoomDiagnosticsButton(onDiagnostics)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -142,6 +149,14 @@ internal fun RoomHeatingControls(room: HeatingRoom, model: DashboardModel) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RoomDiagnosticsButton(onClick: () -> Unit) {
+    IconButton(onClick, modifier = Modifier.semantics { contentDescription = "Room diagnostics" }) {
+        ControlPictogram("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18 M12 11v5 M12 8v.1",
+            ControlText, Modifier.size(22.dp))
     }
 }
 

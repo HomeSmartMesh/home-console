@@ -13,13 +13,14 @@ def reading(value, timestamp=STARTED, source="device", fresh=True):
     return {"value": value, "observedAt": timestamp, "timestampSource": source, "fresh": fresh}
 
 
-def room(room_id, name, measured, target, thermostat):
+def room(room_id, name, measured, target, thermostat, humidity):
     return {
         "id": room_id,
         "name": name,
         "temperatureC": reading(measured, STARTED - 180) if measured is not None
         else reading(None, None, "unknown", fresh=False),
         "targetC": reading(target, STARTED - 60),
+        "humidityPct": humidity,
         "thermostatC": reading(thermostat, STARTED - 120),
         "mode": reading("auto", STARTED - 120),
     }
@@ -87,14 +88,17 @@ def socket_history():
 
 def snapshot():
     rooms = [
-        room("livingroom", "Living room", 20.5, 21.0, 21.6),
-        room("bedroom", "Bedroom", 16.8, 19.0, 18.0),
-        room("kitchen", "Kitchen", 22.8, 21.0, 22.4),
-        room("bathroom", "Bathroom", None, 21.0, 20.3),
-        room("office", "Office", 20.2, 20.0, 20.7),
+        room("livingroom", "Living room", 20.5, 21.0, 21.6, reading(47, int(time.time()))),
+        room("bedroom", "Bedroom", 16.8, 19.0, 18.0, reading(27, STARTED - 180)),
+        room("kitchen", "Kitchen", 22.8, 21.0, 22.4, reading(68, STARTED - 120)),
+        room("bathroom", "Bathroom", None, 21.0, 20.3, reading(None, None, fresh=False)),
+        room("office", "Office", 20.2, 20.0, 20.7, reading(52, STARTED - 3_600, fresh=False)),
     ]
+    demand = {"livingroom": 42, "bedroom": 0, "kitchen": 100, "office": 26}
     for zone in rooms:
         entity = zone["id"]
+        zone["valveDemandPct"] = (reading(demand[entity], int(time.time())) if entity in demand
+                                  else reading(None, None, fresh=False))
         zone["control"] = {
             "minC": 5, "maxC": 27, "stepC": 0.5, "writable": True,
             "presets": [{"name": name, "targetC": value} for name, value in PRESETS.get(entity, [])],

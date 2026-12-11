@@ -19,6 +19,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -37,9 +39,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHost
@@ -52,33 +56,43 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import java.util.Locale
+import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import org.json.JSONException
 
 private val Screen = Color(0xFFF4F3EC)
 private val Ink = Color(0xFF182A23)
@@ -156,7 +170,10 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
     val servicesScroll = rememberScrollState()
     val batteriesScroll = rememberScrollState()
     val snackbar = remember { SnackbarHostState() }
-    SideEffect { model.showingSockets = selected == 2 && toolsScreen == null }
+    SideEffect {
+        model.showingSockets = selected == 2 && toolsScreen == null
+        model.showingBatteries = toolsScreen == "Batteries"
+    }
     val message = if (toolsScreen != null) null else when (selected) {
         0 -> model.heatingFeedback
         1 -> model.lightingFeedback
@@ -205,10 +222,10 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     }
                     when {
                         toolsScreen == "Services" -> ServicesPreview(model)
-                        toolsScreen == "Batteries" -> BatteriesPreview()
+                        toolsScreen == "Batteries" -> BatteriesScreen(model, wide)
                         selected == 0 -> HeatingRooms(model, wide)
-                        selected == 1 -> LightingScreen(model)
-                        else -> SocketsScreen(model)
+                        selected == 1 -> LightingScreen(model, wide)
+                        else -> SocketsScreen(model, wide)
                     }
                 }
                 Row(
@@ -216,9 +233,11 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ServerStatus(model, allowed, Modifier.weight(1f))
-                    if (BuildConfig.DEBUG && toolsScreen == null) {
+                    if (toolsScreen == null) {
                         TextButton(onClick = { toolsScreen = "Batteries" }) { Text("Batteries") }
-                        TextButton(onClick = { toolsScreen = "Services" }) { Text("Services") }
+                        if (BuildConfig.DEBUG) {
+                            TextButton(onClick = { toolsScreen = "Services" }) { Text("Services") }
+                        }
                     }
                 }
             }
@@ -304,7 +323,14 @@ private fun RoomCard(
 ) {
     val useThermostat = room.temperature.value == null && room.thermostat.value != null
     val measured = if (useThermostat) room.thermostat else room.temperature
-    val comparison = compareTemperatures(measured, room.target, model.now, model.current)
+    val displayedTarget = room.effectiveTarget ?: room.target
+    var showDiagnostics by rememberSaveable(room.id) { mutableStateOf(false) }
+    val comparison by remember(measured, displayedTarget, model) {
+        derivedStateOf { compareTemperatures(displayedTarget, measured, model.now, model.current) }
+    }
+    val heating by remember(room.valveDemand, room.mode, model) {
+        derivedStateOf { heatingActivity(room.valveDemand, room.mode, model.now, model.current) }
+    }
     Card(
         modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp),
         border = BorderStroke(1.dp, if (expanded) Color(0xFFA0AAB9) else Color(0xFFE0E4D9)),
@@ -318,88 +344,220 @@ private fun RoomCard(
                     onClickLabel = if (expanded) "Hide ${room.name} details" else "Show ${room.name} details",
                     onClick = onToggle,
                 )
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(room.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold)
-                Text(if (expanded) "−" else "+", color = Muted)
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(Modifier.weight(1.08f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RoomPictogram(room.id, 32.dp)
+                        Text(room.name, style = MaterialTheme.typography.titleSmall,
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(measured.value?.let(::degrees) ?: "—", style = MaterialTheme.typography.headlineMedium)
+                }
+                VerticalDivider(Modifier.fillMaxHeight(), color = Color(0xFFDCE0D8))
+                Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.heightIn(min = 16.dp), contentAlignment = Alignment.CenterStart) {
+                        if (heating != HeatingActivity.Unknown) {
+                            val label = if (heating == HeatingActivity.On) "On" else "Off"
+                            Text(label, Modifier.semantics { contentDescription = "Heating $label" },
+                                color = if (heating == HeatingActivity.On) Color(0xFF9A4F25) else Muted,
+                                style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    Column {
+                        TargetStatus(displayedTarget, model)
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(displayedTarget.value?.let(::degrees) ?: "—", Modifier.weight(1f, fill = false),
+                                color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                            comparison?.let { TemperatureDirectionIcon(it.direction) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        ValveDemandIcon(room.valveDemand.value)
+                        room.valveDemand.value?.let { value ->
+                            Text("${value.roundToInt()}%", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                VerticalDivider(Modifier.fillMaxHeight(), color = Color(0xFFDCE0D8))
+                val percent = room.humidity.value?.roundToInt()
+                Column(Modifier.weight(0.8f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth().padding(top = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        HumidityDrop(percent)
+                        Text(percent?.let { "$it%" } ?: "—", style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text(if (expanded) "−" else "+", Modifier.align(Alignment.End), color = Muted)
+                }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SummaryTemperature(if (useThermostat) "Thermostat sensor" else "Room",
-                    measured, model, Modifier.weight(1f))
-                SummaryTemperature("Target", room.target, model, Modifier.weight(1f))
-            }
-            TemperatureScale(comparison)
         }
         if (expanded) {
             HorizontalDivider(color = Color(0xFFD4D9E2))
             Column(Modifier.fillMaxWidth().background(Color(0xFFF0F1F4)).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                RoomHeatingControls(room, model)
-                HorizontalDivider(color = Color(0xFFDDE0E8))
-                if (useThermostat) {
-                    ReadingRow("Room sensor", room.temperature, model, ::degrees, compact = true)
-                } else {
-                    ReadingRow("Thermostat sensor", room.thermostat, model, ::degrees, compact = true)
-                }
-                ReadingRow("Mode", room.mode, model,
-                    { it.replaceFirstChar(Char::uppercaseChar) }, compact = true)
+                RoomHeatingControls(room, model, onDiagnostics = { showDiagnostics = true })
             }
         }
     }
-}
-
-@Composable
-private fun SummaryTemperature(label: String, reading: Reading<Double>, model: DashboardModel, modifier: Modifier) {
-    Column(modifier) {
-        Text(label, color = Muted, style = MaterialTheme.typography.labelLarge)
-        Text(reading.value?.let(::degrees) ?: "—", style = MaterialTheme.typography.titleMedium)
-        Freshness(reading, model.now, model.current, compact = true)
+    if (showDiagnostics) {
+        AlertDialog(
+            onDismissRequest = { showDiagnostics = false },
+            title = { Text("${room.name} diagnostics") },
+            text = {
+                Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ValveRecoveryActions(room.id, model)
+                    ReadingRow("Room temperature", room.temperature, model, ::degrees)
+                    ReadingRow("Target", displayedTarget, model, ::degrees)
+                    ReadingRow("Humidity", room.humidity, model) { "${it.roundToInt()}%" }
+                    ReadingRow("Valve demand", room.valveDemand, model) { "${it.roundToInt()}%" }
+                    ReadingRow("Thermostat sensor", room.thermostat, model, ::degrees)
+                    ReadingRow("Valve mode", room.mode, model) {
+                        when (it) {
+                            "off" -> "Heating paused"
+                            "heat" -> "Boost"
+                            else -> it.replaceFirstChar(Char::uppercaseChar)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDiagnostics = false }) { Text("Done") } },
+        )
     }
 }
 
 @Composable
-private fun TemperatureScale(comparison: ThermalComparison?) {
-    Row(
-        Modifier.fillMaxWidth().height(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (comparison == null) return@Row
-
-        Canvas(Modifier.weight(1f).height(7.dp)) {
-            val radius = size.height / 2
-            val rounding = CornerRadius(radius, radius)
-            drawRoundRect(Color(0xFFDCE0D8), cornerRadius = rounding)
-
-            val fillWidth = (size.width * comparison.marker).coerceIn(minOf(radius, size.width), size.width)
-            drawRoundRect(
-                Brush.horizontalGradient(
-                    0f to Color(0xFF72A6DF),
-                    0.32f to Color(0xFF72A6DF),
-                    0.5f to Color(0xFFC9DFD1),
-                    0.68f to Color(0xFFD77A6F),
-                    1f to Color(0xFFD77A6F),
-                    endX = size.width,
-                ),
-                size = Size(fillWidth, size.height),
-                cornerRadius = rounding,
-            )
+private fun ValveRecoveryActions(roomId: String, model: DashboardModel) {
+    var status by remember(roomId) { mutableStateOf<ValveRecoveryStatus?>(null) }
+    var pending by remember(roomId) { mutableStateOf<String?>(null) }
+    var outcome by remember(roomId) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(roomId, model.current) {
+        if (model.current) {
+            while (true) {
+                try {
+                    status = model.valveRecovery(roomId)
+                } catch (_: IOException) {
+                    status = null
+                } catch (_: JSONException) {
+                    status = null
+                }
+                if (status?.enabled == false) break
+                delay(5_000)
+            }
         }
-        TemperatureDirectionIcon(comparison.direction)
+    }
+    val report = status?.takeIf { it.enabled } ?: return
+    Text("Reporting recovery", style = MaterialTheme.typography.titleMedium)
+    fun start(action: String) {
+        pending = action
+        outcome = null
+        scope.launch {
+            try {
+                outcome = model.valveRecoveryAction(roomId, action)
+                status = model.valveRecovery(roomId)
+            } catch (_: IOException) {
+                outcome = "connection_error"
+            } catch (_: JSONException) {
+                outcome = "connection_error"
+            } finally {
+                pending = null
+            }
+        }
+    }
+    TextButton(enabled = model.current && report.canCheck && pending == null, onClick = { start("check") }) {
+        Text("Check connection")
+    }
+    TextButton(enabled = model.current && report.canReconfigure && pending == null, onClick = { start("configure") }) {
+        Text("Reconfigure reporting")
+    }
+    val hint = when {
+        pending == "check" -> "Checking the valve connection…"
+        pending == "configure" -> "Reconfiguring reporting…"
+        !model.current || !report.bridgeHealthy -> "Check the Zigbee service connection."
+        !report.observerLive -> "The valve observer is unavailable."
+        report.lastResult == "reporting_restored" -> "A new valve-demand report arrived."
+        outcome == "connection_error" -> "Silent didn’t return a result. Check status before trying again."
+        outcome == "no_read_reply" -> "The valve didn’t answer the read. Check its display and batteries."
+        outcome == "reachable" && report.canReconfigure -> "The valve answered. Reconfigure reporting is now available."
+        outcome == "reachable" -> "The valve answered the connection check."
+        report.lastResult == "timeout" -> "The valve didn’t answer. Check its display and batteries."
+        report.lastResult == "failed" -> "Zigbee2MQTT couldn’t apply the reporting settings."
+        report.lastResult == "awaiting_report" -> "Reporting settings applied. Waiting for new valve demand."
+        outcome == "busy" -> "Another heating operation is in progress."
+        report.canReconfigure -> "Use Reconfigure reporting if the valve is reachable and expected reports are missing."
+        else -> "Tap Check connection to see if the valve responds."
+    }
+    Text(hint, color = Muted, style = MaterialTheme.typography.bodySmall)
+    fun reportAge(stamp: Long?) = stamp?.let { age(it, model.now) } ?: "No report yet"
+    Text("Last valve contact · ${reportAge(report.lastFrameAt)}")
+    Text("Last thermostat report · ${reportAge(report.lastReportAt)}")
+    Text("Last valve demand · ${reportAge(report.lastDemandAt)}")
+    report.currentValveTarget?.let { Text("Valve display target · ${degrees(it)}") }
+    HorizontalDivider(color = Color(0xFFDCE0D8))
+}
+
+@Composable
+private fun HumidityDrop(percent: Int?) {
+    val (level, fillHeight) = when (percent) {
+        null -> "Humidity unavailable" to 0f
+        in 0..29 -> "Low humidity" to 5f
+        in 30..60 -> "Medium humidity" to 10f
+        else -> "High humidity" to 18f
+    }
+    val outline = remember {
+        PathParser().parsePathString("M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z").toPath()
+    }
+    val water = Color(0xFF27618A)
+    Canvas(Modifier.size(26.dp).semantics { contentDescription = level }) {
+        scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
+            clipPath(outline) {
+                drawRect(water, Offset(0f, 22f - fillHeight), Size(24f, fillHeight))
+            }
+            drawPath(outline, water, style = Stroke(width = 1.8f))
+        }
+    }
+}
+
+@Composable
+private fun ValveDemandIcon(percent: Double?) {
+    val demand = percent?.coerceIn(0.0, 100.0)
+    Canvas(Modifier.size(20.dp).semantics {
+        contentDescription = demand?.let { "Valve demand ${it.roundToInt()} percent" } ?: "Valve demand unavailable"
+    }) {
+        val stroke = 2.4.dp.toPx()
+        val radius = (size.minDimension - stroke) / 2f
+        drawCircle(Color(0xFFC7CEC4), radius, style = Stroke(stroke))
+        if (demand == null) {
+            val halfLength = radius * 0.6f
+            drawLine(Color(0xFF767D72), Offset(center.x - halfLength, center.y + halfLength),
+                Offset(center.x + halfLength, center.y - halfLength),
+                strokeWidth = 1.7.dp.toPx(), cap = StrokeCap.Round)
+        } else if (demand > 0) {
+            drawArc(Color(0xFF9A4F25), startAngle = -90f, sweepAngle = (demand * 3.6).toFloat(),
+                useCenter = false, topLeft = Offset(center.x - radius, center.y - radius),
+                size = Size(radius * 2, radius * 2), style = Stroke(stroke, cap = StrokeCap.Round))
+        }
     }
 }
 
 @Composable
 private fun TemperatureDirectionIcon(direction: ThermalDirection) {
-    val color = when (direction) {
-        ThermalDirection.Below -> Color(0xFF245EAA)
-        ThermalDirection.Near -> Green
-        ThermalDirection.Above -> Color(0xFFB63D36)
+    val (color, description) = when (direction) {
+        ThermalDirection.Below -> Color(0xFF245EAA) to "Target below room temperature"
+        ThermalDirection.Near -> Green to "Target near room temperature"
+        ThermalDirection.Above -> Color(0xFFB63D36) to "Target above room temperature"
     }
-    Canvas(Modifier.size(24.dp, 20.dp).semantics { contentDescription = direction.description }) {
+    Canvas(Modifier.size(24.dp, 20.dp).semantics { contentDescription = description }) {
         val stroke = 2.4.dp.toPx()
         val x = center.x
         val y = center.y
@@ -422,41 +580,50 @@ private fun TemperatureDirectionIcon(direction: ThermalDirection) {
 @Composable
 private fun <T> ReadingRow(
     label: String,
-    reading: Reading<T>?,
+    reading: Reading<T>,
     model: DashboardModel,
     render: (T) -> String,
-    compact: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Text(reading?.value?.let(render) ?: "—", style = MaterialTheme.typography.titleMedium)
+            Text(reading.value?.let(render) ?: "—", style = MaterialTheme.typography.titleMedium)
         }
-        Freshness(reading, model.now, model.current, compact)
+        val status by remember(reading, model) {
+            derivedStateOf { heatingFreshness(reading, model.now, model.current) }
+        }
+        val description = if (status.lastKnown && status.label != "Last known") {
+            "Last known · ${status.label}"
+        } else {
+            status.label
+        }
+        Text(description, color = Muted, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-private fun Freshness(reading: Reading<*>?, now: Long, current: Boolean, compact: Boolean = false) {
-    val known = reading?.value != null
-    val verified = known && current && reading?.fresh == true
-    val recent = isFreshReading(reading, now, current)
-    val timing = if (known) age(reading?.observedAt, now) else "No reading yet"
-    val source = when (reading?.source) {
-        "device" -> "Device report"
-        "server" -> "Server received"
-        "bridge" -> "Bridge checked"
-        else -> null
+private fun TargetStatus(target: Reading<Double>, model: DashboardModel) {
+    val tone by remember(target, model) {
+        derivedStateOf { heatingStatusTone(target, model.now, model.current) }
     }
-    val status = when {
-        recent -> "Fresh"
-        known && !verified -> "Last known"
-        else -> null
+    val elapsed by remember(target, model) {
+        derivedStateOf {
+            val now = model.now
+            target.observedAt?.takeIf { target.value != null && now - it >= 60 }
+                ?.let { age(it, now).removeSuffix(" ago") }
+        }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Dot(recent)
-        Text(if (compact) timing else listOfNotNull(status, timing, source).joinToString(" · "), color = Muted,
-            style = MaterialTheme.typography.bodySmall)
+    val (color, description) = when (tone) {
+        HeatingStatusTone.Fresh -> Color(0xFF30BE52) to "Fresh"
+        HeatingStatusTone.Recent -> Color(0xFF176247) to "Recent"
+        HeatingStatusTone.Neutral -> Color(0xFF767D72) to "Unavailable or last known"
+        HeatingStatusTone.Old -> Color(0xFF151915) to "At least one day old"
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Target", color = Muted, style = MaterialTheme.typography.labelSmall)
+        Box(Modifier.size(8.dp).background(color, CircleShape)
+            .semantics { contentDescription = "Target status, $description" })
+        elapsed?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelSmall) }
     }
 }
 

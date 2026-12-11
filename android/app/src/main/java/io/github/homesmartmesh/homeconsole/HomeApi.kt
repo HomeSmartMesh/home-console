@@ -44,6 +44,9 @@ internal data class HeatingRoom(
     val name: String,
     val temperature: Reading<Double>,
     val target: Reading<Double>,
+    val effectiveTarget: Reading<Double>?,
+    val humidity: Reading<Double>,
+    val valveDemand: Reading<Double>,
     val thermostat: Reading<Double>,
     val mode: Reading<String>,
     val control: HeatingRoomControl?,
@@ -57,14 +60,41 @@ internal data class HeatingRoomControl(
 
 internal data class HeatingAwayControl(val targetC: Double, val writable: Boolean)
 
+internal data class ValveRecoveryStatus(
+    val enabled: Boolean,
+    val observerLive: Boolean,
+    val bridgeHealthy: Boolean,
+    val lastFrameAt: Long?,
+    val lastReportAt: Long?,
+    val lastDemandAt: Long?,
+    val currentValveTarget: Double?,
+    val canCheck: Boolean,
+    val canReconfigure: Boolean,
+    val lastResult: String,
+)
+
 internal data class SocketMeter(
     val id: String, val name: String, val room: String, val power: Reading<Double>,
     val on: Reading<Boolean>, val relayStatus: Reading<String>, val configured: Boolean,
+    val controllable: Boolean = false, val writable: Boolean = false,
 )
+
+internal enum class SocketPeriod(val query: String, val label: String, val description: String) {
+    Day("24h", "24 h", "Hourly peak watts"),
+    Month("30d", "30 d", "Daily energy"),
+    Year("365d", "365 d", "Monthly energy"),
+}
 
 internal data class EnergyTotal(val kWh: Double, val partial: Boolean)
 internal data class MeterHistory(val day: EnergyTotal?, val month: EnergyTotal?, val trend: List<Double?>)
-internal data class SocketHistory(val available: Boolean, val meters: Map<String, MeterHistory>, val end: Long? = null)
+internal data class SocketHistory(
+    val available: Boolean, val meters: Map<String, MeterHistory>, val end: Long? = null,
+    val supportsPeriods: Boolean = false,
+)
+internal data class SocketEnergyBar(val start: Long, val kWh: Double?, val partial: Boolean)
+internal data class SocketEnergyHistory(
+    val available: Boolean, val total: EnergyTotal? = null, val bars: List<SocketEnergyBar> = emptyList(),
+)
 
 internal data class DashboardSnapshot(
     val rooms: List<HeatingRoom>,
@@ -135,7 +165,8 @@ internal class HomeApi(url: String) {
                     val meter = meters.getJSONObject(index)
                     SocketMeter(meter.getString("id"), meter.getString("name"), meter.getString("room"),
                         meter.reading("powerW") { getDouble("value") }, meter.reading("on") { getBoolean("value") },
-                        meter.reading("relayStatus") { getString("value") }, meter.optBoolean("configured"))
+                        meter.reading("relayStatus") { getString("value") }, meter.optBoolean("configured"),
+                        meter.optBoolean("controllable"), meter.optBoolean("writable"))
                 }
             },
             heatingAway = snapshot.optJSONObject("heatingAway")?.let {
@@ -149,14 +180,33 @@ internal class HomeApi(url: String) {
         val entries = result.getJSONArray("meters")
         val meters = (0 until entries.length()).associate { index ->
             val item = entries.getJSONObject(index)
-            val trend = item.getJSONArray("trendW")
+            val trend = item.optJSONArray("hourlyPeaksW") ?: item.getJSONArray("trendW")
             item.getString("id") to MeterHistory(
                 item.energy("day"), item.energy("month"),
                 List(trend.length()) { if (trend.isNull(it)) null else trend.getDouble(it) },
             )
         }
         val end = if (result.isNull("end")) null else result.getLong("end")
-        return SocketHistory(result.optBoolean("available"), meters, end)
+        return SocketHistory(result.optBoolean("available"), meters, end, result.optBoolean("energyPeriods"))
+    }
+
+    suspend fun socketEnergy(network: Network?, meter: String, period: SocketPeriod): SocketEnergyHistory {
+        val id = android.net.Uri.encode(meter)
+        val result = request(network, "sockets/history?period=${period.query}&id=$id")
+        val bars = result.optJSONArray("energyBars")
+        return SocketEnergyHistory(result.optBoolean("available"), result.energy("total"),
+            List(bars?.length() ?: 0) { index ->
+                val bar = requireNotNull(bars).getJSONObject(index)
+                SocketEnergyBar(bar.getLong("start"),
+                    if (bar.isNull("kWh")) null else bar.getDouble("kWh"), bar.optBoolean("partial"))
+            })
+    }
+
+    suspend fun changeSocket(network: Network?, id: String, on: Boolean): Boolean {
+        val body = JSONObject().put("id", id).put("on", on)
+        val results = request(network, "sockets/commands", body).getJSONArray("results")
+        val reply = results.optJSONObject(0)
+        return reply?.optString("id") == id && reply.optString("status") == "confirmed"
     }
 
     suspend fun changeLighting(
@@ -184,6 +234,48 @@ internal class HomeApi(url: String) {
         }
     }
 
+    suspend fun valveRecovery(network: Network?, roomId: String): ValveRecoveryStatus {
+        val result = request(network, "heating/recovery/$roomId")
+        return ValveRecoveryStatus(
+            result.optBoolean("enabled"), result.optBoolean("observerLive"), result.optBoolean("bridgeHealthy"),
+            result.epochOrNull("lastFrameAt"), result.epochOrNull("lastReportAt"), result.epochOrNull("lastDemandAt"),
+            if (result.isNull("currentValveTargetC")) null else result.getDouble("currentValveTargetC"),
+            result.optBoolean("canCheck"), result.optBoolean("canReconfigure"), result.optString("lastResult"),
+        )
+    }
+
+    suspend fun valveRecoveryAction(network: Network?, roomId: String, action: String): String =
+        request(network, "heating/recovery", JSONObject().put("id", roomId).put("action", action)).getString("status")
+
+    suspend fun batteries(network: Network?): BatterySnapshot {
+        val result = request(network, "batteries")
+        if (!result.getBoolean("available")) return BatterySnapshot(emptyList(), emptyList(), false)
+        val rooms = result.getJSONArray("rooms")
+        val devices = result.getJSONArray("devices")
+        return BatterySnapshot(
+            List(rooms.length()) { rooms.getString(it) },
+            List(devices.length()) { index ->
+                val item = devices.getJSONObject(index)
+                BatteryDevice(
+                    id = item.getString("id"),
+                    name = item.getString("name"),
+                    room = item.getString("room"),
+                    model = item.getString("model"),
+                    transport = item.getString("transport"),
+                    type = item.getString("type"),
+                    typeLabel = item.getString("typeLabel"),
+                    cell = item.optString("cell").takeUnless { item.isNull("cell") },
+                    cellCount = if (item.isNull("cellCount")) null else item.getInt("cellCount"),
+                    cellEvidence = item.getString("cellEvidence"),
+                    percent = item.reading("percent") { getDouble("value") },
+                    voltage = item.reading("voltageV") { getDouble("value") },
+                    lastSeen = item.epochOrNull("lastSeenAt"),
+                    fresh = item.getBoolean("fresh"),
+                )
+            },
+        )
+    }
+
     private suspend fun request(network: Network?, route: String, body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {
             val url = origin.resolve("/api/home/v1/$route").toURL()
@@ -192,7 +284,7 @@ internal class HomeApi(url: String) {
             connection.apply {
                 connectTimeout = 3_000
                 readTimeout = when {
-                    route == "sockets/history" -> 19_000
+                    route.startsWith("sockets/history") -> 19_000
                     body == null -> 4_000
                     route == "heating/commands" -> 38_000
                     else -> 28_000
@@ -218,11 +310,18 @@ internal class HomeApi(url: String) {
         }
 }
 
+private fun JSONObject.epochOrNull(key: String) = if (isNull(key)) null else getDouble(key).toLong()
+
 private fun JSONObject.room() = HeatingRoom(
     id = optString("id", "livingroom"),
     name = optString("name", "Living room"),
     temperature = reading("temperatureC") { getDouble("value") },
     target = reading("targetC") { getDouble("value") },
+    effectiveTarget = optJSONObject("effectiveTargetC")?.let {
+        reading("effectiveTargetC") { getDouble("value") }
+    },
+    humidity = reading("humidityPct") { getDouble("value") },
+    valveDemand = reading("valveDemandPct") { getDouble("value") },
     thermostat = reading("thermostatC") { getDouble("value") },
     mode = reading("mode") { getString("value") },
     control = optJSONObject("control")?.let { control ->

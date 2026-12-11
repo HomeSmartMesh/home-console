@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,8 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -29,15 +26,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,10 +48,11 @@ import kotlin.math.roundToInt
 private val SurfaceColor = Color(0xFFFCFCF7)
 private val SecondaryText = Color(0xFF43564D)
 private val VerifiedGreen = Color(0xFF13B563)
+private val LightYellow = Color(0xFFFFD833)
 private const val LightingFreshSeconds = 300L
 
 @Composable
-internal fun LightingScreen(model: DashboardModel) {
+internal fun LightingScreen(model: DashboardModel, wide: Boolean) {
     val snapshot = model.snapshot
     val rooms = snapshot?.lightingRooms.orEmpty()
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -84,100 +80,81 @@ internal fun LightingScreen(model: DashboardModel) {
         Text("Waiting for room lighting", color = SecondaryText)
         return
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 740.dp) 3 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val index = rooms.indexOfFirst { it.id == expandedId }
-            val before = if (index < 0) rooms else rooms.take(index)
-            before.chunked(columns).forEach { group -> RoomTiles(group, columns, model) { expandedId = it } }
-            if (index >= 0) {
-                ExpandedRoom(rooms[index], model) { expandedId = null }
-                rooms.drop(index + 1).chunked(columns).forEach { group ->
-                    RoomTiles(group, columns, model) { expandedId = it }
+    val columns = if (wide) 2 else 1
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rooms.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { room ->
+                    val expanded = expandedId == room.id
+                    LightingRoomCard(room, model, expanded, Modifier.weight(1f)) {
+                        expandedId = if (expanded) null else room.id
+                    }
                 }
+                if (columns == 2 && row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun RoomTiles(rooms: List<LightRoom>, columns: Int, model: DashboardModel, expand: (String) -> Unit) {
-    if (rooms.isEmpty()) return
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        rooms.forEach { room ->
-            Card(Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
-                Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                    Column(
-                        Modifier.fillMaxWidth().heightIn(min = 55.dp)
-                            .semantics { stateDescription = "Collapsed" }
-                            .clickable(role = Role.Button, onClickLabel = "Show room lights") { expand(room.id) },
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            RoomPictogram(room.id)
-                            ExpandMark(false)
-                        }
-                        Text(room.name, style = MaterialTheme.typography.titleSmall)
-                    }
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        LightAge(room.lights.map { it.on }, model, Modifier.weight(1f))
-                        RoomPower(room, model)
-                    }
-                }
-            }
-        }
-        repeat(columns - rooms.size) { Spacer(Modifier.weight(1f)) }
-    }
-}
-
-@Composable
-private fun ExpandedRoom(room: LightRoom, model: DashboardModel, collapse: () -> Unit) {
-    val requester = remember(room.id) { BringIntoViewRequester() }
-    LaunchedEffect(room.id) {
-        withFrameNanos { }
-        requester.bringIntoView()
-    }
-    Card(Modifier.fillMaxWidth().bringIntoViewRequester(requester), shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Color(0xFF92AA9A)),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF1E9))) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+private fun LightingRoomCard(
+    room: LightRoom, model: DashboardModel, expanded: Boolean, modifier: Modifier, toggleDetails: () -> Unit,
+) {
+    Card(
+        modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = if (expanded) BorderStroke(1.dp, Color(0xFF92AA9A)) else null,
+        colors = CardDefaults.cardColors(containerColor = if (expanded) Color(0xFFEAF1E9) else SurfaceColor),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Row(
                 Modifier.weight(1f).heightIn(min = 48.dp)
-                    .semantics { stateDescription = "Expanded" }
-                    .clickable(role = Role.Button, onClickLabel = "Hide room lights", onClick = collapse),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+                    .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                    .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide room lights"
+                        else "Show room lights", onClick = toggleDetails),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                RoomPictogram(room.id)
-                Text(room.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                ExpandMark(true)
+                RoomPictogram(room.id, 36.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(room.name, style = MaterialTheme.typography.titleMedium)
+                    LightAge(room.lights.map { it.on }, model)
+                }
+                ExpandMark(expanded)
             }
             RoomPower(room, model)
         }
-        HorizontalDivider(color = Color(0xFFB8CCBE))
-        Column(Modifier.fillMaxWidth().background(SurfaceColor).padding(horizontal = 10.dp, vertical = 7.dp)) {
-            if (room.groups.isEmpty()) {
-                if (room.controllable) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Room brightness", Modifier.weight(0.39f), style = MaterialTheme.typography.labelMedium)
-                        ScopedBrightness("room", room.id, "Room brightness", room.lights, model, Modifier.weight(0.61f))
-                    }
+        if (expanded) RoomLightingDetails(room, model)
+    }
+}
+
+@Composable
+private fun RoomLightingDetails(room: LightRoom, model: DashboardModel) {
+    HorizontalDivider(color = Color(0xFFB8CCBE))
+    Column(Modifier.fillMaxWidth().background(SurfaceColor).padding(horizontal = 10.dp, vertical = 7.dp)) {
+        if (room.groups.isEmpty()) {
+            if (room.controllable) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Room brightness", Modifier.weight(0.39f), style = MaterialTheme.typography.labelMedium)
+                    ScopedBrightness("room", room.id, "Room brightness", room.lights, model, Modifier.weight(0.61f))
                 }
-                LightRows(room.lights, room.controllable, model)
-            } else {
-                var openGroup by rememberSaveable(room.id) { mutableStateOf<String?>(null) }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    room.groups.forEach { group ->
-                        LightGroupTile(group, model, openGroup == group.id) {
-                            openGroup = if (openGroup == group.id) null else group.id
-                        }
-                    }
-                }
-                val grouped = room.groups.flatMap { it.lights }.map { it.id }.toSet()
-                LightRows(room.lights.filterNot { it.id in grouped }, room.controllable, model)
             }
+            LightRows(room.lights, room.controllable, model)
+        } else {
+            var openGroup by rememberSaveable(room.id) { mutableStateOf<String?>(null) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                room.groups.forEach { group ->
+                    LightGroupTile(group, model, openGroup == group.id) {
+                        openGroup = if (openGroup == group.id) null else group.id
+                    }
+                }
+            }
+            val grouped = room.groups.flatMap { it.lights }.map { it.id }.toSet()
+            LightRows(room.lights.filterNot { it.id in grouped }, room.controllable, model)
         }
     }
 }
@@ -278,8 +255,13 @@ private fun LightRows(lights: List<DeviceLight>, controllable: Boolean, model: D
 
 @Composable
 private fun LightSwitch(name: String, on: Boolean, writable: Boolean, model: DashboardModel, change: (Boolean) -> Unit) {
-    Switch(checked = model.current && on, onCheckedChange = change, enabled = model.current && writable,
-        modifier = Modifier.semantics { contentDescription = "Switch $name lights" })
+    Switch(
+        checked = model.current && on,
+        onCheckedChange = change,
+        enabled = model.current && writable,
+        modifier = Modifier.semantics { contentDescription = "Switch $name lights" },
+        colors = SwitchDefaults.colors(checkedTrackColor = LightYellow),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -288,7 +270,11 @@ private fun Brightness(label: String, value: Int?, current: Boolean, enabled: Bo
     var draft by rememberSaveable(label) { mutableStateOf<Float?>(null) }
     val shown = draft ?: (value ?: 1).toFloat()
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        val colors = SliderDefaults.colors(inactiveTrackColor = Color(0xFFDCE4DB))
+        val colors = SliderDefaults.colors(
+            thumbColor = LightYellow,
+            activeTrackColor = LightYellow,
+            inactiveTrackColor = Color(0xFFDCE4DB),
+        )
         Slider(
             value = shown,
             onValueChange = { draft = it },

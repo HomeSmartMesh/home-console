@@ -39,8 +39,21 @@ internal class DashboardModel : ViewModel() {
     private var queuedHeating: HeatingEdit? = null
 
     var showingSockets by mutableStateOf(false)
+    var showingBatteries by mutableStateOf(false)
+    var batteries by mutableStateOf<BatterySnapshot?>(null)
+        private set
+    var batteryFeedCurrent by mutableStateOf(false)
+        private set
     var socketHistory by mutableStateOf<SocketHistory?>(null)
         private set
+    var socketPeriods by mutableStateOf<Map<Pair<String, SocketPeriod>, SocketEnergyHistory>>(emptyMap())
+        private set
+    var socketPending by mutableStateOf<String?>(null)
+        private set
+    var socketFeedback by mutableStateOf<String?>(null)
+        private set
+    private val socketHistoryLock = Mutex()
+    private val socketPeriodFetchedAt = mutableMapOf<Pair<String, SocketPeriod>, Long>()
 
     var reachable by mutableStateOf<Boolean?>(null)
         private set
@@ -75,18 +88,40 @@ internal class DashboardModel : ViewModel() {
             snapshotFlow { showingSockets && current }.collectLatest { visible ->
                 if (!visible) return@collectLatest
                 while (true) {
-                    try {
-                        val history = api.socketHistory(network)
-                        currentCoroutineContext().ensureActive()
-                        socketHistory = history
+                    val history = try {
+                        api.socketHistory(network)
                     } catch (_: IOException) {
-                        currentCoroutineContext().ensureActive()
-                        socketHistory = SocketHistory(false, emptyMap())
+                        SocketHistory(false, emptyMap())
                     } catch (_: JSONException) {
-                        currentCoroutineContext().ensureActive()
-                        socketHistory = SocketHistory(false, emptyMap())
+                        SocketHistory(false, emptyMap())
                     }
-                    delay(if (socketHistory?.available == true) 300_000 else 30_000)
+                    currentCoroutineContext().ensureActive()
+                    if (history.available || socketHistory?.available != true) socketHistory = history
+                    delay(if (history.available) 300_000 else 30_000)
+                }
+            }
+        }
+        launch {
+            snapshotFlow { showingBatteries && current }.collectLatest { visible ->
+                if (!visible) {
+                    batteryFeedCurrent = false
+                    return@collectLatest
+                }
+                while (true) {
+                    val result = try {
+                        api.batteries(network)
+                    } catch (_: IOException) {
+                        null
+                    } catch (_: JSONException) {
+                        null
+                    }
+                    currentCoroutineContext().ensureActive()
+                    batteryFeedCurrent = result?.available == true
+                    if (batteryFeedCurrent) batteries = result
+                    if (batteries == null && !batteryFeedCurrent) {
+                        batteries = BatterySnapshot(emptyList(), emptyList(), false)
+                    }
+                    delay(30_000)
                 }
             }
         }
@@ -106,7 +141,53 @@ internal class DashboardModel : ViewModel() {
     fun pause() {
         activeNetwork = null
         current = false
+        batteryFeedCurrent = false
     }
+
+    suspend fun loadSocketPeriod(meter: String, period: SocketPeriod) = socketHistoryLock.withLock {
+        if (period == SocketPeriod.Day || !current) return@withLock
+        val key = meter to period
+        val expires = socketPeriodFetchedAt[key] ?: 0L
+        if (now < expires) return@withLock
+        val network = activeNetwork
+        val history = try {
+            api.socketEnergy(network, meter, period)
+        } catch (_: IOException) {
+            SocketEnergyHistory(false)
+        } catch (_: JSONException) {
+            SocketEnergyHistory(false)
+        }
+        currentCoroutineContext().ensureActive()
+        if (!current || activeNetwork != network) return@withLock
+        if (history.available || socketPeriods[key]?.available != true) socketPeriods += key to history
+        socketPeriodFetchedAt[key] = now + if (history.available) 300 else 30
+    }
+
+    fun changeSocket(id: String, on: Boolean) {
+        val meter = snapshot?.socketMeters?.firstOrNull { it.id == id } ?: return
+        if (!current || socketPending != null || !meter.controllable || !meter.writable) return
+        val network = activeNetwork
+        socketPending = id
+        socketFeedback = null
+        viewModelScope.launch {
+            val failure = "Silent could not confirm the change to ${meter.name}"
+            try {
+                if (!api.changeSocket(network, id, on)) socketFeedback = failure
+            } catch (_: IOException) {
+                socketFeedback = failure
+            } catch (_: JSONException) {
+                socketFeedback = failure
+            } finally {
+                try {
+                    if (current && activeNetwork == network) refreshState(network)
+                } finally {
+                    socketPending = null
+                }
+            }
+        }
+    }
+
+    fun takeSocketFeedback(): String? = socketFeedback.also { socketFeedback = null }
 
     fun changeLighting(scope: String, id: String, field: String, value: Any, label: String) {
         if (!current || lightingPending != null) return
@@ -131,6 +212,10 @@ internal class DashboardModel : ViewModel() {
             }
         }
     }
+
+    suspend fun valveRecovery(roomId: String) = api.valveRecovery(activeNetwork, roomId)
+
+    suspend fun valveRecoveryAction(roomId: String, action: String) = api.valveRecoveryAction(activeNetwork, roomId, action)
 
     fun setHeating(roomId: String?, targetC: Double) {
         if (!current) return
@@ -204,8 +289,8 @@ internal class DashboardModel : ViewModel() {
             val state = api.snapshot(network)
             currentCoroutineContext().ensureActive()
             if (activeNetwork != network) return@withLock
-            snapshot = state
             markReachable()
+            snapshot = state
             current = true
         } catch (_: IOException) {
             currentCoroutineContext().ensureActive()

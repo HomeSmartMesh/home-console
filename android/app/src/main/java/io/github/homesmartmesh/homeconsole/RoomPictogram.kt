@@ -15,10 +15,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun RoomPictogram(room: String) {
+internal fun RoomPictogram(room: String, size: Dp = 44.dp) {
     val path = when (room) {
         "livingroom" -> "M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z"
         "bedroom" -> "M3 19V7 M21 19V13Q21 11 19 11H10V17 M3 17H21 M3 11H10 M5 11V9H8V11"
@@ -32,7 +33,8 @@ internal fun RoomPictogram(room: String) {
     }
     val shade = Brush.linearGradient(listOf(Color(0xFFEDF0E8), Color(0xFFD8E1D6)))
     ControlPictogram(path, Color(0xFF39564A),
-        Modifier.size(44.dp).background(shade, RoundedCornerShape(12.dp)).padding(8.dp))
+        Modifier.size(size).background(shade, RoundedCornerShape(size * (12f / 44f)))
+            .padding(size * (8f / 44f)))
 }
 
 @Composable
