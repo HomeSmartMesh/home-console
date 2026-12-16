@@ -32,6 +32,10 @@ Give the Android user one place to find the apps on Silent, perform frequent hom
 
 Show Changed since for each battery device with a short elapsed age. In details, show the recorded date, optional time and source alongside the history. Keep replacement age, last contact and telemetry observation age independent. Record manual changes with fixed inventory cell format and optional installed-cell details. Allow automatically recorded high-confidence changes and optional review of weaker suggestions. The shared [Battery change history and freshness plan](https://github.com/VectorMind/electro-context/blob/main/plans/2026-12/12/battery-change-history/plan.md) defines the API and verification scope.
 
+## Unexpected radiator heat
+
+Health and Heat Info offer **Force valve closed** for Eurotronic Spirit valves after a confirmation that names the room. The confirmation says the valve first opens fully for about 15 seconds and then closes, and that heating stays off until Auto is restored. The Home API owns the sequence. It sets direct mode at position 255, waits for a high demand report, then sets position 0 and waits for a demand report of 0. A Spirit can read back position 0 without moving its motor, so the API reports `verified` only with a fresh demand of 0 and a direct-mode, position-0 read-back. The app shows this outcome separately from radiator cooling. If the radiator is still warm after the cooldown, the button becomes **Force valve closed again**. The app also shows when the motor did not confirm the close and when a close could not be sent after the open. The [Eurotronic rogue-heating reference](https://github.com/VectorMind/electro-context/blob/main/projects/home-automation/eurotronic/rogue-heating.md) records the measured device behaviour.
+
 ## Device integration
 
 Start with the living-room thermostat and its existing Home Automation command and feedback path. The shared API owns accepted targets, device confirmations, and command outcomes. Android keeps requested targets separate from reported targets. Room controls submit immediately, with slider updates sent on release.
