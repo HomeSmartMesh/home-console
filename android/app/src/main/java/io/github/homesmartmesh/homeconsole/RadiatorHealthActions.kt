@@ -26,10 +26,18 @@ internal data class RadiatorHealth(
     val action: String?,
     val thermal: String?,
     val readback: JSONObject?,
+    val motor: JSONObject? = null,
 ) {
     val attention: Boolean
         get() = alert == "active" || alert == "evidence_stale" ||
-            action in setOf("unverified", "override_lost")
+            action in setOf("unverified", "override_lost") || retryAfterWarm
+
+    /** A verified close whose radiator stayed warm may need another full stroke. */
+    val retryAfterWarm: Boolean
+        get() = action == "verified" && thermal == "still_warm"
+
+    val canStartClose: Boolean
+        get() = canClose && (action !in setOf("working", "verified") || retryAfterWarm)
 
     companion object {
         fun parse(json: JSONObject): RadiatorHealth {
@@ -41,6 +49,7 @@ internal data class RadiatorHealth(
                     alert?.optJSONObject("evidence") ?: json.optJSONObject("evidence")
                 else json.optJSONObject("evidence"),
                 action?.optString("status"), json.optString("thermal"), action?.optJSONObject("readback"),
+                action?.optJSONObject("motor"),
             )
         }
     }
@@ -99,16 +108,23 @@ internal fun RadiatorHealthActions(initial: RadiatorHealth, name: String, model:
     }
 
     val result = when {
-        pending || status.action == "working" -> "Closing valve and checking feedback…"
+        pending || status.action == "working" -> "Opening the valve fully, then closing it and checking the motor…"
         outcome == "connection_error" -> "Could not read the close result. Check status before trying again."
         outcome == "busy" -> "Another heating operation is in progress."
         outcome == "not_ready" -> "The valve is unavailable."
-        status.action == "verified" -> "Close command verified. Direct valve control is active."
+        status.retryAfterWarm -> "The valve reported closed, but the radiator is still warm. Try the close again, " +
+            "then check the valve pin."
+        status.action == "verified" -> "Valve closed: the motor confirmed the full stroke. Direct valve control is active."
         status.action == "no_read_reply" -> "The valve did not answer the initial check. No close command was sent."
         status.action == "override_lost" -> "The valve left the confirmed closed setting."
+        status.action == "unverified" && status.readback?.optInt("valve_position", -1) == 0 &&
+            status.motor?.optBoolean("closed") == false ->
+            "The valve reports closed, but the motor did not confirm moving. Check that the radiator cools."
         status.action == "unverified" && status.readback?.optInt("trv_mode") == 1 ->
             "Direct control confirmed. Closed position is unverified."
         status.action == "unverified" -> "Closed position and override are unverified."
+        status.action == "failed" && status.motor?.optBoolean("leftOpen") == true ->
+            "The valve was opened but the close could not be sent. Try again now."
         status.action == "failed" -> "The close request could not be sent."
         else -> null
     }
@@ -119,15 +135,16 @@ internal fun RadiatorHealthActions(initial: RadiatorHealth, name: String, model:
         "still_warm" -> Text("Radiator cooling has not been verified.", style = MaterialTheme.typography.bodySmall)
     }
     TextButton(
-        enabled = live && status.canClose && !pending && status.action !in setOf("working", "verified"),
+        enabled = live && status.canStartClose && !pending,
         onClick = { confirmation = true },
-    ) { Text("Force valve closed") }
+    ) { Text(if (status.retryAfterWarm) "Force valve closed again" else "Force valve closed") }
 
     if (confirmation) {
         AlertDialog(
             onDismissRequest = { confirmation = false },
             title = { Text("Force valve closed") },
-            text = { Text("Close $name using direct valve control? Normal heating may remain disabled until " +
+            text = { Text("Close $name using direct valve control? The valve first opens fully for about " +
+                "15 seconds so the motor runs its whole stroke, then closes. Normal heating stays off until " +
                 "someone restores Auto. A restart can clear the override.") },
             dismissButton = { TextButton(onClick = { confirmation = false }) { Text("Cancel") } },
             confirmButton = {
