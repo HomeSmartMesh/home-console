@@ -1,0 +1,7 @@
+Status: Open
+
+2026-12-13. Recorded the proposed phone relay, wireless install workflow, and test matrix. The Silent configuration template maps Office main to `hue:27`. The current Android project has only the phone module, and the fixture Office light uses `hue:3`. The relay, watch APK, fixture alignment, and physical checks are pending. Start with a read-only request before testing writes.
+
+2026-12-13. Limited development and hardware checks to the user's phone and Galaxy Watch4. Accepted the managed Google fallback. The already-active phone test has priority. The watch effort will take the shared lease after handoff and log its installed build in the central record.
+
+2026-12-13. Added the `:wear` package and phone background listener for read-only Office main state. The watch resolves the relay over Data Layer and distinguishes fresh, stale, unavailable, and failed requests. Aligned the fixture Office light with `hue:27`. The phone and watch debug APKs built successfully and the phone unit tests passed. Verified matching debug package IDs and signing certificates and confirmed the local fixture serves the expected `hue:27` state. Rebuilt and verified both APKs with application ID `io.github.homesmartmesh.homeconsole.watchpreview` and the same debug signer so the phone preview can coexist with the installed builds. Candidate APKs are in the Electro Context Home Automation cache under `watch-poc/outputs/`. The phone candidate uses the loopback fixture. Neither APK is installed on a device. Physical validation and write actions are pending.

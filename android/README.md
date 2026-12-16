@@ -17,6 +17,10 @@ The build defaults to `https://10.0.0.91:8443`. Override it at build time with `
 In a debug build connected to Silent, tap **Services** in the footer and switch between **List** and **Grid**. The Home API, MQTT broker, and Hue Bridge use the existing health and state responses. The four LAN tool shortcuts open their existing HTTP pages in the browser. The Services entry is available in debug builds.
 
 
+## Shared test phone
+
+Home history and the Wear OS proof of concept share the user's handset. Take the shared test lease before ADB, installation, fixture changes or physical testing on that handset or its paired watch. Update the same record with the installed build before handing the device off. [Shared deployment and exclusive lease](https://github.com/VectorMind/electro-context/blob/main/projects/home-automation/phone-test-deployment.md)
+
 ## Install a LAN test build on another phone
 
 Build the single debug APK with the scoped Silent CA resource configuration above. Share that APK privately.

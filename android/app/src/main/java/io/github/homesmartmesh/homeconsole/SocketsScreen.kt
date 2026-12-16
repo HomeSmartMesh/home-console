@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -160,10 +158,6 @@ private fun SocketMeterRow(
     val supportsPeriods = history?.supportsPeriods == true
     val showExpanded = expanded && meter.configured
     var period by rememberSaveable { mutableStateOf(SocketPeriod.Day) }
-    val bringHeaderIntoView = remember { BringIntoViewRequester() }
-    LaunchedEffect(showExpanded) {
-        if (showExpanded) bringHeaderIntoView.bringIntoView()
-    }
     LaunchedEffect(showExpanded, supportsPeriods, model.current) {
         if (showExpanded && supportsPeriods) model.loadSocketPeriod(meter.id, SocketPeriod.Year)
     }
@@ -178,8 +172,8 @@ private fun SocketMeterRow(
         onClickLabel = if (showExpanded) "Hide ${meter.name} power chart" else "Show ${meter.name} power chart",
         onClick = toggleExpanded,
     ).semantics { stateDescription = if (showExpanded) "Expanded" else "Collapsed" } else Modifier
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Column(Modifier.fillMaxWidth().bringIntoViewRequester(bringHeaderIntoView).then(action)
+    Column(Modifier.fillMaxWidth().revealOnExpand(showExpanded), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().then(action)
             .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = if (showExpanded) 0.dp else 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -285,6 +279,11 @@ private fun SocketSwitch(meter: SocketMeter, model: DashboardModel) {
 @Composable
 private fun SocketChartHeader(supportsPeriods: Boolean, period: SocketPeriod, watts: Double?, select: (SocketPeriod) -> Unit) {
     if (supportsPeriods) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Live power", color = MeterLabel, style = MaterialTheme.typography.labelSmall)
+            LivePower(watts)
+        }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             SocketPeriod.entries.forEachIndexed { index, choice ->
                 SegmentedButton(selected = choice == period, onClick = { select(choice) },
@@ -296,7 +295,6 @@ private fun SocketChartHeader(supportsPeriods: Boolean, period: SocketPeriod, wa
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(period.description, color = MeterLabel, style = MaterialTheme.typography.labelSmall)
-        if (period != SocketPeriod.Day) LivePower(watts)
         ControlPictogram("M5 15L12 8L19 15", MeterLabel, Modifier.size(18.dp))
     }
 }

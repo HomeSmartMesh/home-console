@@ -1,8 +1,10 @@
-"""Loopback-only read fixtures for the Heating and Lights screens."""
+"""Loopback-only fixture for Home Console screens and commands."""
 
 import json
 import time
 from threading import Lock
+from datetime import datetime
+from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -39,6 +41,10 @@ LIGHTING = [
      "lights": [lamp("hue:1", "Ceiling", True, 50)]},
     {"id": "bedroom", "name": "Bedroom",
      "lights": [lamp("hue:2", "Bed lamp", True, 50), lamp("poster", "Poster Light", True)]},
+    {"id": "office", "name": "Office", "lights": [lamp("hue:27", "office main", True, 60)]},
+    {"id": "kitchen", "name": "Kitchen", "lights": [lamp("hue:4", "Ceiling", True)]},
+    {"id": "bathroom", "name": "Bathroom", "lights": [lamp("hue:5", "Ceiling", False)]},
+    {"id": "hallway", "name": "Hallway", "lights": [lamp("hue:6", "Entrance", False)]},
 ]
 LOCK = Lock()
 HEATING_TARGETS = {}
@@ -80,10 +86,22 @@ def socket_history():
         "wifi-mesh": (0.12, 3.60, []),
         "routers-servers": (0.32, 9.83, []),
     }
-    return {"available": True, "end": int(time.time()) // 3600 * 3600, "meters": [
+    return {"available": True, "energyPeriods": True, "end": int(time.time()) // 3600 * 3600, "meters": [
         {"id": entity, "day": {"kWh": day, "partial": False}, "month": {"kWh": month, "partial": False},
          "trendW": trend} for entity, (day, month, trend) in with_history.items()
     ]}
+
+
+def energy_history(period):
+    step = 86_400 if period == "30d" else 30 * 86_400
+    end = int(time.time()) // step * step
+    usage = (0.32, 0.1, 0.55, 0.0, None, 0.22)
+    return {
+        "available": True,
+        "total": {"kWh": sum(value for value in usage if value is not None)},
+        "energyBars": [{"start": end - step * (len(usage) - i), "kWh": value}
+                       for i, value in enumerate(usage)],
+    }
 
 
 def snapshot():
@@ -110,6 +128,16 @@ def snapshot():
         "heating": rooms[0],
         "heatingAway": {"targetC": 12, "writable": True},
         "heatingRooms": rooms,
+        "roomClimate": [
+            {"id": "hallway", "temperatureC": reading(19.4), "humidityPct": reading(45)},
+            {"id": "balcony", "temperatureC": reading(7.2), "humidityPct": reading(76)},
+        ],
+        "outdoorWeather": {
+            "temperatureC": 5.2, "humidityPct": 82, "weatherCode": 2, "daylight": True,
+            "observedAt": int(time.time()),
+            "sunsetAt": int(datetime.now().replace(hour=16, minute=19, second=0).timestamp()),
+            "zone": "Europe/Berlin",
+        },
         "socketMeters": SOCKETS,
         "lightingRooms": LIGHTING,
         "outlets": [
@@ -134,8 +162,10 @@ class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/home/v1/health":
             data = {"brokerConnected": True}
-        elif self.path == "/api/home/v1/sockets/history":
-            data = socket_history()
+        elif urlsplit(self.path).path == "/api/home/v1/sockets/history":
+            query = parse_qs(urlsplit(self.path).query)
+            period = query.get("period", ["24h"])[0]
+            data = energy_history(period) if period in ("30d", "365d") else socket_history()
         elif self.path == "/api/home/v1/state":
             with LOCK:
                 body = json.dumps(snapshot()).encode()

@@ -49,14 +49,14 @@ private fun temperatureAccent(target: Double): Color = if (target <= 19) {
 }
 
 @Composable
-internal fun HeatingAway(model: DashboardModel) {
+internal fun HeatingAway(model: DashboardModel, modifier: Modifier = Modifier) {
     val away = model.snapshot?.heatingAway ?: return
     val pending = model.heatingPending
     val label = if (pending != null && pending.roomId == null) "Setting Away…" else "Away ${temperatureLabel(away.targetC)}"
     Button(
         onClick = { model.setHeating(null, away.targetC) },
         enabled = model.current && away.writable && pending == null,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244C73)),
         shape = RoundedCornerShape(14.dp),
     ) {

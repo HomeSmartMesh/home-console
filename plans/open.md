@@ -2,8 +2,9 @@
 
 | Packet | Owner | Next action |
 | --- | --- | --- |
+| [Live Home room history](2026-12/15/live-home-history/plan.md) | Home Console and Home Automation | Verify the physical contact transition against the rolling timeline |
+| [Wear OS Office light proof of concept](2026-12/13/watch-office-light/plan.md) | Home Console | Verify the read-only relay on the phone and Watch4 after the shared handset handoff |
 | [Room-by-room power monitoring](2026-12/09/socket-monitoring/plan.md) | Home Console and Home Automation | Verify history through Silent using an MQTT-bucket read token |
-| [Battery monitoring](2026-12/09/batteries/plan.md) | Home Console and Home Automation | Compare layouts and define verified replacement records |
 | [Room setpoints and Away](2026-12/09/heating-controls/plan.md) | Home Console and Home Automation | Verify real setpoint changes and the Tab S7+ layout |
 | [Room lighting and sockets](2026-12/09/lights-and-sockets/plan.md) | Home Console and Home Automation | Verify mixed room controls and socket power history |
 | [First heating screen and foreground lifecycle](2026-12/09/heating-ui/plan.md) | Home Console and Home Automation | Verify the read-only dashboard on the Tab S7+; heating editing is deferred |

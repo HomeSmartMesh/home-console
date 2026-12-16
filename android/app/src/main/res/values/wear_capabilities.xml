@@ -1,0 +1,5 @@
+<resources>
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>home_console_phone_relay</item>
+    </string-array>
+</resources>

@@ -35,6 +35,7 @@ internal data class LightRoom(
     val lights: List<DeviceLight>,
     val controllable: Boolean = true,
     val groups: List<LightGroup> = emptyList(),
+    val retroLight: RetroFixture? = null,
     val on: Boolean? = lights.filter { it.available && it.on.fresh }.mapNotNull { it.on.value }
         .takeIf { it.isNotEmpty() }?.any { it },
 )
@@ -71,6 +72,7 @@ internal data class ValveRecoveryStatus(
     val canCheck: Boolean,
     val canReconfigure: Boolean,
     val lastResult: String,
+    val radiatorHealth: RadiatorHealth? = null,
 )
 
 internal data class SocketMeter(
@@ -96,6 +98,26 @@ internal data class SocketEnergyHistory(
     val available: Boolean, val total: EnergyTotal? = null, val bars: List<SocketEnergyBar> = emptyList(),
 )
 
+internal data class RoomClimate(val temperature: Reading<Double>, val humidity: Reading<Double>)
+
+internal data class MoonPhase(val illuminatedPct: Int, val waxing: Boolean, val date: String? = null)
+
+internal data class TwilightTimes(val dawnAt: Long, val sunriseAt: Long, val duskEndsAt: Long)
+
+internal data class OutdoorWeather(
+    val temperatureC: Double,
+    val humidityPct: Int,
+    val weatherCode: Int,
+    val daylight: Boolean,
+    val observedAt: Long,
+    val sunsetAt: Long?,
+    val zone: String,
+    val moonPhase: MoonPhase? = null,
+    val twilight: TwilightTimes? = null,
+)
+
+internal enum class ApertureStatus { Open, Closed, Unknown }
+
 internal data class DashboardSnapshot(
     val rooms: List<HeatingRoom>,
     val outlets: List<DeviceLight>,
@@ -105,6 +127,9 @@ internal data class DashboardSnapshot(
     val lightingRooms: List<LightRoom>,
     val heatingAway: HeatingAwayControl?,
     val socketMeters: List<SocketMeter>?,
+    val roomClimate: Map<String, RoomClimate> = emptyMap(),
+    val outdoorWeather: OutdoorWeather? = null,
+    val roomApertures: Map<String, ApertureStatus> = emptyMap(),
 )
 
 internal class HomeApi(url: String) {
@@ -145,8 +170,16 @@ internal class HomeApi(url: String) {
                             (0 until ids.length()).mapNotNull { members[ids.getString(it)] })
                     }
                 }.orEmpty()
+                val retro = room.optJSONObject("retroLight")?.let { fixture ->
+                    val curve = fixture.optJSONObject("curve")?.let {
+                        RetroCurve(it.getInt("master"), it.getInt("left"),
+                            if (it.isNull("middle")) null else it.getInt("middle"), it.getInt("right"))
+                    }
+                    RetroFixture(fixture.getString("id"), fixture.optBoolean("available"),
+                        fixture.optBoolean("writable"), curve)
+                }
                 val parsed = LightRoom(room.getString("id"), room.getString("name"), lights,
-                    controllable = room.optBoolean("controllable", true), groups = groups)
+                    controllable = room.optBoolean("controllable", true), groups = groups, retroLight = retro)
                 if (room.has("on")) parsed.copy(on = room.opt("on") as? Boolean) else parsed
             }
         } else {
@@ -160,6 +193,51 @@ internal class HomeApi(url: String) {
             zigbee2MqttHealthy = snapshot.opt("zigbee2mqttHealthy") as? Boolean,
             hueReachable = if (hue?.optBoolean("configured") == true) hue.getBoolean("reachable") else null,
             lightingRooms = lightingRooms,
+            roomClimate = snapshot.optJSONArray("roomClimate")?.let { items ->
+                (0 until items.length()).associate { index ->
+                    val room = items.getJSONObject(index)
+                    room.getString("id") to RoomClimate(
+                        room.reading("temperatureC") { getDouble("value") },
+                        room.reading("humidityPct") { getDouble("value") },
+                    )
+                }
+            }.orEmpty(),
+            roomApertures = snapshot.optJSONArray("roomApertures")?.let { rooms ->
+                (0 until rooms.length()).associate { index ->
+                    val room = rooms.getJSONObject(index)
+                    val contacts = room.getJSONArray("contacts")
+                    val states = List(contacts.length()) {
+                        val closed = contacts.getJSONObject(it).reading("closed") { getBoolean("value") }
+                        closed.value.takeIf { closed.fresh }
+                    }
+                    val status = when {
+                        false in states -> ApertureStatus.Open
+                        states.isNotEmpty() && states.all { it == true } -> ApertureStatus.Closed
+                        else -> ApertureStatus.Unknown
+                    }
+                    room.getString("id") to status
+                }
+            }.orEmpty(),
+            outdoorWeather = snapshot.optJSONObject("outdoorWeather")?.let { weather ->
+                OutdoorWeather(
+                    weather.getDouble("temperatureC"), weather.getInt("humidityPct"),
+                    weather.getInt("weatherCode"), weather.optBoolean("daylight"),
+                    weather.getLong("observedAt"), weather.optLong("sunsetAt").takeIf { it > 0 },
+                    weather.getString("zone"),
+                    weather.optJSONObject("moonPhase")?.let { phase ->
+                        phase.optInt("illuminatedPct", -1).takeIf { it in 0..100 }?.let {
+                            MoonPhase(it, phase.optBoolean("waxing"), phase.optString("date").ifBlank { null })
+                        }
+                    },
+                    weather.optJSONObject("twilight")?.let { times ->
+                        val dawn = times.optLong("dawnAt")
+                        val sunrise = times.optLong("sunriseAt")
+                        val duskEnds = times.optLong("duskEndsAt")
+                        if (dawn > 0 && sunrise > dawn && duskEnds > sunrise) TwilightTimes(dawn, sunrise, duskEnds)
+                        else null
+                    },
+                )
+            },
             socketMeters = snapshot.optJSONArray("socketMeters")?.let { meters ->
                 List(meters.length()) { index ->
                     val meter = meters.getJSONObject(index)
@@ -174,6 +252,9 @@ internal class HomeApi(url: String) {
             },
         )
     }
+
+    suspend fun roomHistory(network: Network?, id: String): RoomHistory =
+        RoomHistory.parse(request(network, "rooms/$id/history"))
 
     suspend fun socketHistory(network: Network?): SocketHistory {
         val result = request(network, "sockets/history")
@@ -241,11 +322,60 @@ internal class HomeApi(url: String) {
             result.epochOrNull("lastFrameAt"), result.epochOrNull("lastReportAt"), result.epochOrNull("lastDemandAt"),
             if (result.isNull("currentValveTargetC")) null else result.getDouble("currentValveTargetC"),
             result.optBoolean("canCheck"), result.optBoolean("canReconfigure"), result.optString("lastResult"),
+            result.optJSONObject("radiatorHealth")?.let(RadiatorHealth::parse),
         )
     }
 
     suspend fun valveRecoveryAction(network: Network?, roomId: String, action: String): String =
         request(network, "heating/recovery", JSONObject().put("id", roomId).put("action", action)).getString("status")
+
+    suspend fun serviceDiagnostics(network: Network?): ServiceDiagnostics =
+        ServiceDiagnostics.parse(request(network, "services"))
+
+    suspend fun startParentScan(network: Network?) {
+        request(network, "device-health/scan", JSONObject())
+    }
+
+    suspend fun startInterview(network: Network?, deviceId: String) {
+        request(network, "device-health/interview", JSONObject().put("id", deviceId))
+    }
+
+    suspend fun startConfigure(network: Network?, deviceId: String) {
+        request(network, "device-health/configure", JSONObject().put("id", deviceId))
+    }
+
+    suspend fun deviceHealth(network: Network?): DeviceHealthSnapshot {
+        val result = request(network, "device-health")
+        return DeviceHealthSnapshot(result.getString("bridge"), result.epochOrNull("parentMapAt"),
+            result.textOrNull("parentScan"), result.optJSONObject("interview")?.let {
+                InterviewRun(it.getString("id"), it.getString("status"), it.epochOrNull("startedAt"),
+                    it.epochOrNull("finishedAt"), it.textOrNull("error"), it.intOrNull("clustersBefore"))
+            }, result.optJSONObject("configure")?.let {
+                ConfigureRun(it.getString("id"), it.getString("status"), it.epochOrNull("startedAt"),
+                    it.epochOrNull("finishedAt"), it.textOrNull("error"))
+            }, result.objects("devices").map { item ->
+            val contact = item.optJSONObject("lastContactReport")
+            val parent = item.optJSONObject("parent")
+            DeviceHealthEntry(
+                item.getString("id"), item.getString("name"), item.textOrNull("model"),
+                item.textOrNull("room"), item.getString("status"), item.textOrNull("interview"),
+                item.optInt("endpointCount"), item.epochOrNull("lastSeenAt"),
+                contact?.epochOrNull("at"), contact?.optBoolean("closed"),
+                item.textOrNull("type") == "EndDevice", parent?.textOrNull("name"),
+                item.intOrNull("clusterCount"), item.intOrNull("expectedClusterCount"),
+                item.intOrNull("linkQuality"),
+                item.objects("fields").map { field ->
+                    HealthField(
+                        field.getString("name"), field.opt("value")?.takeUnless { it == JSONObject.NULL },
+                        field.epochOrNull("at"), field.intOrNull("min"), field.intOrNull("max"),
+                        field.intOrNull("poll"), field.optBoolean("onChange"), field.optBoolean("expected"),
+                        field.optBoolean("late"), field.optBoolean("stale"),
+                    )
+                },
+                item.optJSONObject("radiatorHealth")?.let(RadiatorHealth::parse),
+            )
+        })
+    }
 
     suspend fun batteries(network: Network?): BatterySnapshot {
         val result = request(network, "batteries")
@@ -271,10 +401,25 @@ internal class HomeApi(url: String) {
                     voltage = item.reading("voltageV") { getDouble("value") },
                     lastSeen = item.epochOrNull("lastSeenAt"),
                     fresh = item.getBoolean("fresh"),
+                    changes = item.objects("changes").map { change ->
+                        val evidence = change.optJSONObject("evidence")
+                        BatteryChange(
+                            change.getString("id"), change.getString("date"), change.textOrNull("time"),
+                            change.getString("zone"), change.getLong("effectiveAt"), change.getString("source"),
+                            change.getString("status"), change.getJSONObject("cells").installedCells(),
+                            evidence?.epochOrNull("fromAt"), evidence?.epochOrNull("toAt"),
+                            evidence?.doubleOrNull("fromV"), evidence?.doubleOrNull("toV"),
+                        )
+                    },
                 )
             },
+            replacementHistory = result.optBoolean("replacementHistory"),
+            presets = result.objects("presets").map { BatteryPreset(it.getString("id"), it.textOrNull("format"), it.installedCells()) },
         )
     }
+
+    suspend fun batteryAction(network: Network?, body: JSONObject): String =
+        request(network, "batteries/changes", body).getString("id")
 
     private suspend fun request(network: Network?, route: String, body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {
@@ -284,7 +429,7 @@ internal class HomeApi(url: String) {
             connection.apply {
                 connectTimeout = 3_000
                 readTimeout = when {
-                    route.startsWith("sockets/history") -> 19_000
+                    route.startsWith("sockets/history") || route.startsWith("rooms/") -> 19_000
                     body == null -> 4_000
                     route == "heating/commands" -> 38_000
                     else -> 28_000
@@ -302,7 +447,14 @@ internal class HomeApi(url: String) {
                     connection.outputStream.use { it.write(payload) }
                 }
                 val status = connection.responseCode
-                if (status != 200) throw IOException("Silent returned HTTP $status")
+                if (status != 200) {
+                    if (route == "batteries/changes") {
+                        val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                        val message = errorBody?.let { runCatching { JSONObject(it).getString("error") }.getOrNull() }
+                        throw IOException(message ?: "Silent returned HTTP $status")
+                    }
+                    throw IOException("Silent returned HTTP $status")
+                }
                 connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
             } finally {
                 connection.disconnect()
@@ -312,6 +464,19 @@ internal class HomeApi(url: String) {
 
 private fun JSONObject.epochOrNull(key: String) = if (isNull(key)) null else getDouble(key).toLong()
 
+private fun JSONObject.textOrNull(key: String) = if (isNull(key)) null else getString(key)
+private fun JSONObject.doubleOrNull(key: String) = if (isNull(key)) null else getDouble(key)
+private fun JSONObject.intOrNull(key: String) = if (isNull(key)) null else getInt(key)
+private fun JSONObject.objects(key: String): List<JSONObject> {
+    val array = optJSONArray(key) ?: return emptyList()
+    return List(array.length()) { array.getJSONObject(it) }
+}
+
+private fun JSONObject.installedCells() = InstalledCells(
+    textOrNull("brand"), textOrNull("chemistry"),
+    if (isNull("rechargeable")) null else getBoolean("rechargeable"), doubleOrNull("nominalV"),
+    if (isNull("capacityMah")) null else getInt("capacityMah"),
+)
 private fun JSONObject.room() = HeatingRoom(
     id = optString("id", "livingroom"),
     name = optString("name", "Living room"),

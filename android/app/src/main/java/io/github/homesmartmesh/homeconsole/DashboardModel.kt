@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONException
+import org.json.JSONObject
 
 internal data class HeatingEdit(val roomId: String?, val targetC: Double)
 
@@ -40,10 +41,33 @@ internal class DashboardModel : ViewModel() {
 
     var showingSockets by mutableStateOf(false)
     var showingBatteries by mutableStateOf(false)
+    var showingDeviceHealth by mutableStateOf(false)
+    var showingServices by mutableStateOf(false)
     var batteries by mutableStateOf<BatterySnapshot?>(null)
         private set
     var batteryFeedCurrent by mutableStateOf(false)
         private set
+    var deviceHealth by mutableStateOf<DeviceHealthSnapshot?>(null)
+        private set
+    var deviceHealthUnavailable by mutableStateOf(false)
+        private set
+    var parentScanStarting by mutableStateOf(false)
+        private set
+    var parentScanError by mutableStateOf(false)
+        private set
+    var interviewStarting by mutableStateOf<String?>(null)
+        private set
+    var interviewError by mutableStateOf<String?>(null)
+        private set
+    var configureStarting by mutableStateOf<String?>(null)
+        private set
+    var configureError by mutableStateOf<String?>(null)
+        private set
+    var serviceDiagnostics by mutableStateOf<ServiceDiagnostics?>(null)
+        private set
+    var serviceDiagnosticsUnavailable by mutableStateOf(false)
+        private set
+    private val batteryLock = Mutex()
     var socketHistory by mutableStateOf<SocketHistory?>(null)
         private set
     var socketPeriods by mutableStateOf<Map<Pair<String, SocketPeriod>, SocketEnergyHistory>>(emptyMap())
@@ -108,20 +132,40 @@ internal class DashboardModel : ViewModel() {
                     return@collectLatest
                 }
                 while (true) {
+                    batteryLock.withLock { refreshBatteries(network) }
+                    delay(30_000)
+                }
+            }
+        }
+        launch {
+            snapshotFlow {
+                (showingDeviceHealth && current) to
+                    (deviceHealth?.parentScan == "running" || deviceHealth?.interview?.active == true ||
+                        deviceHealth?.configure?.active == true)
+            }
+                .collectLatest { (visible, scanning) ->
+                if (!visible) return@collectLatest
+                while (true) {
+                    refreshDeviceHealth(network)
+                    delay(if (scanning) 3_000 else 30_000)
+                }
+            }
+        }
+        launch {
+            snapshotFlow { showingServices && current && api.requiresLanPermission }.collectLatest { visible ->
+                if (!visible) return@collectLatest
+                while (true) {
                     val result = try {
-                        api.batteries(network)
+                        api.serviceDiagnostics(network)
                     } catch (_: IOException) {
                         null
                     } catch (_: JSONException) {
                         null
                     }
                     currentCoroutineContext().ensureActive()
-                    batteryFeedCurrent = result?.available == true
-                    if (batteryFeedCurrent) batteries = result
-                    if (batteries == null && !batteryFeedCurrent) {
-                        batteries = BatterySnapshot(emptyList(), emptyList(), false)
-                    }
-                    delay(30_000)
+                    serviceDiagnosticsUnavailable = result == null
+                    if (result != null) serviceDiagnostics = result
+                    delay(15_000)
                 }
             }
         }
@@ -129,6 +173,104 @@ internal class DashboardModel : ViewModel() {
             refreshState(network)
             delay(12_000)
         }
+    }
+
+    fun startParentScan() {
+        if (parentScanStarting || !current || deviceHealth?.bridge != "online") return
+        val network = activeNetwork
+        parentScanStarting = true
+        parentScanError = false
+        viewModelScope.launch {
+            try {
+                api.startParentScan(network)
+                refreshDeviceHealth(network)
+            } catch (_: IOException) {
+                parentScanError = true
+            } catch (_: JSONException) {
+                parentScanError = true
+            } finally {
+                parentScanStarting = false
+            }
+        }
+    }
+
+    fun startInterview(deviceId: String) {
+        if (interviewStarting != null || !current || deviceHealth?.bridge != "online") return
+        if (deviceHealth?.interview?.active == true) return
+        val network = activeNetwork
+        interviewStarting = deviceId
+        interviewError = null
+        viewModelScope.launch {
+            try {
+                api.startInterview(network, deviceId)
+                refreshDeviceHealth(network)
+            } catch (_: IOException) {
+                interviewError = deviceId
+            } catch (_: JSONException) {
+                interviewError = deviceId
+            } finally {
+                interviewStarting = null
+            }
+        }
+    }
+
+    fun startConfigure(deviceId: String) {
+        if (configureStarting != null || !current || deviceHealth?.bridge != "online") return
+        if (deviceHealth?.configure?.active == true) return
+        val network = activeNetwork
+        configureStarting = deviceId
+        configureError = null
+        viewModelScope.launch {
+            try {
+                api.startConfigure(network, deviceId)
+                refreshDeviceHealth(network)
+            } catch (_: IOException) {
+                configureError = deviceId
+            } catch (_: JSONException) {
+                configureError = deviceId
+            } finally {
+                configureStarting = null
+            }
+        }
+    }
+
+    private suspend fun refreshDeviceHealth(network: Network?) {
+        val result = try {
+            api.deviceHealth(network)
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
+        currentCoroutineContext().ensureActive()
+        if (activeNetwork != network || !current) return
+        deviceHealthUnavailable = result == null
+        if (result != null) deviceHealth = result
+    }
+
+    private suspend fun refreshBatteries(network: Network?) {
+        val result = try {
+            api.batteries(network)
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
+        currentCoroutineContext().ensureActive()
+        if (activeNetwork != network || !current) return
+        batteryFeedCurrent = result?.available == true
+        if (batteryFeedCurrent) batteries = result
+        if (batteries == null && !batteryFeedCurrent) {
+            batteries = BatterySnapshot(emptyList(), emptyList(), false)
+        }
+    }
+
+    suspend fun submitBatteryAction(body: JSONObject): String = batteryLock.withLock {
+        if (!batteryFeedCurrent || !current) throw IOException("Reconnect to Silent to update battery history")
+        val network = activeNetwork
+        val id = api.batteryAction(network, body)
+        refreshBatteries(network)
+        id
     }
 
     suspend fun tick() {
@@ -212,6 +354,8 @@ internal class DashboardModel : ViewModel() {
             }
         }
     }
+
+    suspend fun roomHistory(roomId: String) = api.roomHistory(activeNetwork, roomId)
 
     suspend fun valveRecovery(roomId: String) = api.valveRecovery(activeNetwork, roomId)
 

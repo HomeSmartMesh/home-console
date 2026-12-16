@@ -35,6 +35,7 @@ internal fun BatteriesScreen(model: DashboardModel, wide: Boolean) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(BatterySort.Battery) }
     var descending by rememberSaveable { mutableStateOf(false) }
+    var edit by remember { mutableStateOf<BatteryEdit?>(null) }
     val snapshot = model.batteries
     val live = model.batteryFeedCurrent && model.current
 
@@ -67,15 +68,19 @@ internal fun BatteriesScreen(model: DashboardModel, wide: Boolean) {
     }
 
     val toggle: (BatteryDevice) -> Unit = { selected = if (selected == it.key) null else it.key }
+    val history: @Composable (BatteryDevice) -> Unit = { device ->
+        if (snapshot.replacementHistory) BatteryHistory(device, model.now, live) { change -> edit = change }
+    }
+    edit?.let { BatteryChangeDialog(it, snapshot.presets, model) { edit = null } }
     when (view) {
         BatteryView.Attention -> {
             val flagged = remember(snapshot) { snapshot.devices.filter { it.needsAttention }.sortedByBatteryField(BatterySort.Battery, false) }
             val other = remember(snapshot) { snapshot.devices.filterNot { it.needsAttention } }
             Text(if (flagged.isEmpty()) "No devices need attention" else "Check first", style = MaterialTheme.typography.titleMedium)
-            BatteryGroup(flagged, true, selected, model.now, live, toggle)
+            BatteryGroup(flagged, true, selected, model.now, live, toggle, history)
             if (other.isNotEmpty()) {
                 Text("Other devices", style = MaterialTheme.typography.titleMedium)
-                BatteryGroup(other, true, selected, model.now, live, toggle)
+                BatteryGroup(other, true, selected, model.now, live, toggle, history)
             }
         }
         BatteryView.Rooms -> {
@@ -83,14 +88,14 @@ internal fun BatteriesScreen(model: DashboardModel, wide: Boolean) {
             (snapshot.rooms + groups.keys).distinct().forEach { room ->
                 val devices = groups[room].orEmpty()
                 if (devices.isNotEmpty()) {
-                    BatteryGroup(devices, false, selected, model.now, live, toggle, room)
+                    BatteryGroup(devices, false, selected, model.now, live, toggle, history, room)
                 }
             }
         }
         BatteryView.Table -> {
             val devices = remember(snapshot, sort, descending) { snapshot.devices.sortedByBatteryField(sort, descending) }
             if (wide) {
-                WideBatteryTable(devices, sort, descending, selected, model.now, live, toggle) { field ->
+                WideBatteryTable(devices, sort, descending, selected, model.now, live, toggle, history) { field ->
                     descending = if (sort == field) !descending else field.descendingByDefault
                     sort = field
                 }
@@ -99,7 +104,7 @@ internal fun BatteriesScreen(model: DashboardModel, wide: Boolean) {
                     sort = it
                     descending = it.descendingByDefault
                 }, reverse = { descending = !descending })
-                BatteryGroup(devices, true, selected, model.now, live, toggle, table = true)
+                BatteryGroup(devices, true, selected, model.now, live, toggle, history, table = true)
             }
         }
     }
@@ -109,6 +114,7 @@ private val BatterySort.columnWeight get() = when (this) {
     BatterySort.Device -> 1.65f
     BatterySort.Type -> 1.12f
     BatterySort.Room, BatterySort.LastSeen -> 0.94f
+    BatterySort.Changed -> 1.15f
     BatterySort.Cells -> 0.86f
     BatterySort.Battery, BatterySort.Voltage -> 0.66f
 }
@@ -122,6 +128,7 @@ private fun WideBatteryTable(
     now: Long,
     live: Boolean,
     toggle: (BatteryDevice) -> Unit,
+    history: @Composable (BatteryDevice) -> Unit,
     onSort: (BatterySort) -> Unit,
 ) {
     Surface(Modifier.fillMaxWidth(), shape = frame, color = Panel) {
@@ -144,27 +151,31 @@ private fun WideBatteryTable(
                 key(device.key) {
                     val expanded = selected == device.key
                     HorizontalDivider(color = Detail)
-                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { toggle(device) }
-                        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                        .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.weight(BatterySort.Device.columnWeight), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BatteryDeviceIcon(device.type)
-                            Text(device.name, style = MaterialTheme.typography.titleSmall)
+                    Column(Modifier.fillMaxWidth().revealOnExpand(expanded)) {
+                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { toggle(device) }
+                            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                            .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.weight(BatterySort.Device.columnWeight), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                BatteryDeviceIcon(device.type)
+                                Text(device.name, style = MaterialTheme.typography.titleSmall)
+                            }
+                            Text(device.room, Modifier.weight(BatterySort.Room.columnWeight), style = MaterialTheme.typography.bodySmall)
+                            Text(device.typeLabel, Modifier.weight(BatterySort.Type.columnWeight), style = MaterialTheme.typography.bodySmall)
+                            Text(device.cellLabel, Modifier.weight(BatterySort.Cells.columnWeight), style = MaterialTheme.typography.bodySmall)
+                            Text(batteryPercent(device), Modifier.weight(BatterySort.Battery.columnWeight),
+                                color = batteryLevelColor(device), style = MaterialTheme.typography.titleSmall)
+                            Text(batteryVoltage(device), Modifier.weight(BatterySort.Voltage.columnWeight),
+                                style = MaterialTheme.typography.bodySmall)
+                            Box(Modifier.weight(BatterySort.LastSeen.columnWeight)) {
+                                BatteryContact(batteryContactColor(device, live), batteryContactAge(device, now))
+                            }
+                            Text(device.lastChange?.relativeAge(now) ?: "Unknown",
+                                Modifier.weight(BatterySort.Changed.columnWeight), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(device.room, Modifier.weight(BatterySort.Room.columnWeight), style = MaterialTheme.typography.bodySmall)
-                        Text(device.typeLabel, Modifier.weight(BatterySort.Type.columnWeight), style = MaterialTheme.typography.bodySmall)
-                        Text(device.cellLabel, Modifier.weight(BatterySort.Cells.columnWeight), style = MaterialTheme.typography.bodySmall)
-                        Text(batteryPercent(device), Modifier.weight(BatterySort.Battery.columnWeight),
-                            color = batteryLevelColor(device), style = MaterialTheme.typography.titleSmall)
-                        Text(batteryVoltage(device), Modifier.weight(BatterySort.Voltage.columnWeight),
-                            style = MaterialTheme.typography.bodySmall)
-                        Box(Modifier.weight(BatterySort.LastSeen.columnWeight)) {
-                            BatteryContact(batteryContactColor(device, live), batteryContactAge(device, now))
-                        }
+                        if (expanded) BatteryDetails(device, now, history)
                     }
-                    if (expanded) BatteryDetails(device, now)
                 }
             }
         }
@@ -198,6 +209,7 @@ private fun BatteryGroup(
     now: Long,
     live: Boolean,
     toggle: (BatteryDevice) -> Unit,
+    history: @Composable (BatteryDevice) -> Unit,
     room: String? = null,
     table: Boolean = false,
 ) {
@@ -222,7 +234,7 @@ private fun BatteryGroup(
             devices.forEachIndexed { index, device ->
                 key(device.key) {
                     if (index > 0) HorizontalDivider(color = Detail)
-                    BatteryRow(device, showRoom, table, selected == device.key, now, live) { toggle(device) }
+                    BatteryRow(device, showRoom, table, selected == device.key, now, live, history) { toggle(device) }
                 }
             }
         }
@@ -230,32 +242,38 @@ private fun BatteryGroup(
 }
 
 @Composable
-private fun BatteryRow(device: BatteryDevice, showRoom: Boolean, table: Boolean, expanded: Boolean, now: Long, live: Boolean, toggle: () -> Unit) {
+private fun BatteryRow(
+    device: BatteryDevice, showRoom: Boolean, table: Boolean, expanded: Boolean, now: Long, live: Boolean,
+    history: @Composable (BatteryDevice) -> Unit, toggle: () -> Unit,
+) {
     val contactColor = batteryContactColor(device, live)
     val contactAge = batteryContactAge(device, now)
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
-            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BatteryDeviceIcon(device.type)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(device.name, style = MaterialTheme.typography.titleSmall, maxLines = if (table) 2 else Int.MAX_VALUE,
-                overflow = TextOverflow.Ellipsis)
-            Text(if (showRoom) "${device.room} · ${device.typeLabel}" else device.typeLabel,
-                style = MaterialTheme.typography.bodySmall, color = Label)
-            if (device.cell != null) Text(device.cellLabel, style = MaterialTheme.typography.labelMedium, color = Label)
-            if (!table) BatteryContact(contactColor, if (device.lastSeen == null) "Last seen unknown" else "Seen $contactAge")
+    Column(Modifier.fillMaxWidth().revealOnExpand(expanded)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BatteryDeviceIcon(device.type)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(device.name, style = MaterialTheme.typography.titleSmall, maxLines = if (table) 2 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis)
+                Text(if (showRoom) "${device.room} · ${device.typeLabel}" else device.typeLabel,
+                    style = MaterialTheme.typography.bodySmall, color = Label)
+                if (device.cell != null) Text(device.cellLabel, style = MaterialTheme.typography.labelMedium, color = Label)
+                if (!table) BatteryContact(contactColor, if (device.lastSeen == null) "Last seen unknown" else "Seen $contactAge")
+                Text(changedSince(device, now), style = MaterialTheme.typography.bodySmall, color = Label)
+            }
+            Column(if (table) Modifier.width(55.dp) else Modifier.widthIn(min = 60.dp)) {
+                Text(batteryPercent(device), style = MaterialTheme.typography.titleMedium, color = batteryLevelColor(device))
+                if (device.voltage.value != null) Text(batteryVoltage(device), style = MaterialTheme.typography.bodySmall, color = Label)
+            }
+            if (table) Box(Modifier.width(69.dp)) { BatteryContact(contactColor, contactAge) }
+            else Text(if (expanded) "⌃" else "⌄", color = Label)
         }
-        Column(if (table) Modifier.width(55.dp) else Modifier.widthIn(min = 60.dp)) {
-            Text(batteryPercent(device), style = MaterialTheme.typography.titleMedium, color = batteryLevelColor(device))
-            if (device.voltage.value != null) Text(batteryVoltage(device), style = MaterialTheme.typography.bodySmall, color = Label)
-        }
-        if (table) Box(Modifier.width(69.dp)) { BatteryContact(contactColor, contactAge) }
-        else Text(if (expanded) "⌃" else "⌄", color = Label)
+        if (expanded) BatteryDetails(device, now, history)
     }
-    if (expanded) BatteryDetails(device, now)
 }
 
 private fun batteryContactColor(device: BatteryDevice, live: Boolean): Color = when {
@@ -286,7 +304,7 @@ private fun BatteryContact(color: Color, label: String) {
 }
 
 @Composable
-private fun BatteryDetails(device: BatteryDevice, now: Long) {
+private fun BatteryDetails(device: BatteryDevice, now: Long, history: @Composable (BatteryDevice) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Detail).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("${device.model} · ${device.transport.replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.bodySmall)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -294,8 +312,9 @@ private fun BatteryDetails(device: BatteryDevice, now: Long) {
             Text(device.cellLabel, style = MaterialTheme.typography.titleSmall)
         }
         if (device.cellEvidence == "community reference") Text("Check the cell type in the compartment", style = MaterialTheme.typography.bodySmall)
-        Text(batteryReadingAge("Battery", device.percent, now), style = MaterialTheme.typography.bodySmall, color = Label)
+        Text(batteryReadingAge("Reported battery %", device.percent, now), style = MaterialTheme.typography.bodySmall, color = Label)
         Text(batteryReadingAge("Voltage", device.voltage, now), style = MaterialTheme.typography.bodySmall, color = Label)
+        history(device)
     }
 }
 

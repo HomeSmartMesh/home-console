@@ -56,26 +56,7 @@ internal fun LightingScreen(model: DashboardModel, wide: Boolean) {
     val snapshot = model.snapshot
     val rooms = snapshot?.lightingRooms.orEmpty()
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val enabled = model.current
-    Box(Modifier.fillMaxWidth()) {
-        Button(
-            onClick = { model.changeLighting("all", "", "on", false, "All lights off") },
-            enabled = enabled && rooms.any { room -> room.lights.any { it.writable } },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF191B1A)),
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            ControlPictogram("M12 3V11 M7 6A8 8 0 1 0 17 6", androidx.compose.material3.LocalContentColor.current,
-                Modifier.size(21.dp))
-            Text("All lights off", Modifier.padding(start = 9.dp), style = MaterialTheme.typography.titleMedium)
-        }
-        if (model.lightingPending != null) {
-            LinearProgressIndicator(
-                Modifier.align(Alignment.BottomCenter).padding(horizontal = 18.dp)
-                    .fillMaxWidth().height(2.dp),
-            )
-        }
-    }
+    AllLightsOff(model)
     if (rooms.isEmpty()) {
         Text("Waiting for room lighting", color = SecondaryText)
         return
@@ -97,11 +78,36 @@ internal fun LightingScreen(model: DashboardModel, wide: Boolean) {
 }
 
 @Composable
+internal fun AllLightsOff(model: DashboardModel, modifier: Modifier = Modifier) {
+    val rooms = model.snapshot?.lightingRooms.orEmpty()
+    val enabled = model.current
+    Box(modifier.fillMaxWidth()) {
+        Button(
+            onClick = { model.changeLighting("all", "", "on", false, "All lights off") },
+            enabled = enabled && rooms.any { room -> room.lights.any { it.writable } },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF191B1A)),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            ControlPictogram("M12 3V11 M7 6A8 8 0 1 0 17 6", androidx.compose.material3.LocalContentColor.current,
+                Modifier.size(21.dp))
+            Text("All lights off", Modifier.padding(start = 9.dp), style = MaterialTheme.typography.titleMedium)
+        }
+        if (model.lightingPending != null) {
+            LinearProgressIndicator(
+                Modifier.align(Alignment.BottomCenter).padding(horizontal = 18.dp)
+                    .fillMaxWidth().height(2.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun LightingRoomCard(
     room: LightRoom, model: DashboardModel, expanded: Boolean, modifier: Modifier, toggleDetails: () -> Unit,
 ) {
     Card(
-        modifier.fillMaxWidth(),
+        modifier.fillMaxWidth().revealOnExpand(expanded),
         shape = RoundedCornerShape(16.dp),
         border = if (expanded) BorderStroke(1.dp, Color(0xFF92AA9A)) else null,
         colors = CardDefaults.cardColors(containerColor = if (expanded) Color(0xFFEAF1E9) else SurfaceColor),
@@ -119,7 +125,7 @@ private fun LightingRoomCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RoomPictogram(room.id, 36.dp)
+                RoomPictogram(room.id, 36.dp, framed = false)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(room.name, style = MaterialTheme.typography.titleMedium)
                     LightAge(room.lights.map { it.on }, model)
@@ -156,6 +162,12 @@ private fun RoomLightingDetails(room: LightRoom, model: DashboardModel) {
             val grouped = room.groups.flatMap { it.lights }.map { it.id }.toSet()
             LightRows(room.lights.filterNot { it.id in grouped }, room.controllable, model)
         }
+        room.retroLight?.let {
+            Spacer(Modifier.height(8.dp))
+            RetroLightTile(it, model)
+            Text("Retro light power is controlled at the wall", Modifier.padding(top = 5.dp),
+                color = SecondaryText, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
@@ -179,7 +191,7 @@ private fun ExpandMark(expanded: Boolean) {
 @Composable
 private fun LightGroupTile(group: LightGroup, model: DashboardModel, expanded: Boolean, toggleDetails: () -> Unit) {
     val on = group.lights.any { it.available && it.on.fresh && it.on.value == true }
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp),
+    Card(Modifier.fillMaxWidth().revealOnExpand(expanded), shape = RoundedCornerShape(11.dp),
         border = BorderStroke(1.dp, if (expanded) Color(0xFF92AA9A) else Color(0xFFDCE4DB)),
         colors = CardDefaults.cardColors(containerColor = if (expanded) Color(0xFFEAF1E9) else SurfaceColor)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -254,12 +266,15 @@ private fun LightRows(lights: List<DeviceLight>, controllable: Boolean, model: D
 }
 
 @Composable
-private fun LightSwitch(name: String, on: Boolean, writable: Boolean, model: DashboardModel, change: (Boolean) -> Unit) {
+internal fun LightSwitch(
+    name: String, on: Boolean, writable: Boolean, model: DashboardModel, modifier: Modifier = Modifier,
+    change: (Boolean) -> Unit,
+) {
     Switch(
         checked = model.current && on,
         onCheckedChange = change,
         enabled = model.current && writable,
-        modifier = Modifier.semantics { contentDescription = "Switch $name lights" },
+        modifier = modifier.semantics { contentDescription = "Switch $name lights" },
         colors = SwitchDefaults.colors(checkedTrackColor = LightYellow),
     )
 }

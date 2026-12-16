@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -80,6 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -161,32 +163,47 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun HomeTab(label: String, path: String, selected: Boolean, select: () -> Unit) {
+    Tab(
+        selected = selected, onClick = select, text = { Text(label, maxLines = 1) },
+        unselectedContentColor = Muted,
+        icon = { ControlPictogram(path, androidx.compose.material3.LocalContentColor.current, Modifier.size(22.dp)) },
+    )
+}
+
+@Composable
 private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> Unit) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
+    val roomsScroll = rememberScrollState()
     var toolsScreen by rememberSaveable { mutableStateOf<String?>(null) }
     val heatingScroll = rememberScrollState()
     val lightsScroll = rememberScrollState()
     val socketsScroll = rememberScrollState()
     val servicesScroll = rememberScrollState()
     val batteriesScroll = rememberScrollState()
+    val healthScroll = rememberScrollState()
     val snackbar = remember { SnackbarHostState() }
     SideEffect {
-        model.showingSockets = selected == 2 && toolsScreen == null
+        model.showingSockets = selected == 3 && toolsScreen == null
         model.showingBatteries = toolsScreen == "Batteries"
+        model.showingDeviceHealth = toolsScreen == "Health"
+        model.showingServices = toolsScreen == "Services"
     }
-    val message = if (toolsScreen != null) null else when (selected) {
-        0 -> model.heatingFeedback
-        1 -> model.lightingFeedback
-        else -> null
+    val heatingFeedback = model.heatingFeedback.takeIf { toolsScreen == null && selected in 0..1 }
+    val lightingFeedback = model.lightingFeedback.takeIf { toolsScreen == null && (selected == 0 || selected == 2) }
+    LaunchedEffect(heatingFeedback) {
+        heatingFeedback?.let { snackbar.showSnackbar(it) }
     }
-    LaunchedEffect(message) {
-        if (message != null) snackbar.showSnackbar(message)
+    LaunchedEffect(lightingFeedback) {
+        lightingFeedback?.let { snackbar.showSnackbar(it) }
     }
     val scroll = when {
+        toolsScreen == "Health" -> healthScroll
         toolsScreen == "Batteries" -> batteriesScroll
         toolsScreen == "Services" -> servicesScroll
-        selected == 0 -> heatingScroll
-        selected == 1 -> lightsScroll
+        selected == 0 -> roomsScroll
+        selected == 1 -> heatingScroll
+        selected == 2 -> lightsScroll
         else -> socketsScroll
     }
 
@@ -206,9 +223,10 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     }
                 } else {
                     PrimaryTabRow(selectedTabIndex = selected, containerColor = Screen) {
-                        Tab(selected == 0, onClick = { selected = 0 }, text = { Text("Heating") })
-                        Tab(selected == 1, onClick = { selected = 1 }, text = { Text("Lights") })
-                        Tab(selected == 2, onClick = { selected = 2 }, text = { Text("Sockets") })
+                        HomeTab("Home", RoomsIcon, selected == 0) { selected = 0 }
+                        HomeTab("Heating", RadiatorIcon, selected == 1) { selected = 1 }
+                        HomeTab("Lights", BulbIcon, selected == 2) { selected = 2 }
+                        HomeTab("Sockets", OutletIcon, selected == 3) { selected = 3 }
                     }
                 }
                 Column(
@@ -220,12 +238,16 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                         Text("Allow local network access to reach Silent.", color = Muted)
                         Button(onClick = onEnable) { Text("Allow local network") }
                     }
-                    when {
-                        toolsScreen == "Services" -> ServicesPreview(model)
-                        toolsScreen == "Batteries" -> BatteriesScreen(model, wide)
-                        selected == 0 -> HeatingRooms(model, wide)
-                        selected == 1 -> LightingScreen(model, wide)
-                        else -> SocketsScreen(model, wide)
+                    CompositionLocalProvider(LocalPanelScroll provides scroll) {
+                        when {
+                            toolsScreen == "Services" -> ServicesPreview(model)
+                            toolsScreen == "Health" -> DeviceHealthScreen(model)
+                            toolsScreen == "Batteries" -> BatteriesScreen(model, wide)
+                            selected == 0 -> RoomsScreen(model)
+                            selected == 1 -> HeatingRooms(model, wide)
+                            selected == 2 -> LightingScreen(model, wide)
+                            else -> SocketsScreen(model, wide)
+                        }
                     }
                 }
                 Row(
@@ -234,10 +256,9 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                 ) {
                     ServerStatus(model, allowed, Modifier.weight(1f))
                     if (toolsScreen == null) {
+                        TextButton(onClick = { toolsScreen = "Health" }) { Text("Health") }
                         TextButton(onClick = { toolsScreen = "Batteries" }) { Text("Batteries") }
-                        if (BuildConfig.DEBUG) {
-                            TextButton(onClick = { toolsScreen = "Services" }) { Text("Services") }
-                        }
+                        TextButton(onClick = { toolsScreen = "Services" }) { Text("Services") }
                     }
                 }
             }
@@ -332,7 +353,7 @@ private fun RoomCard(
         derivedStateOf { heatingActivity(room.valveDemand, room.mode, model.now, model.current) }
     }
     Card(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp),
+        modifier.fillMaxWidth().revealOnExpand(expanded), shape = RoundedCornerShape(15.dp),
         border = BorderStroke(1.dp, if (expanded) Color(0xFFA0AAB9) else Color(0xFFE0E4D9)),
         colors = CardDefaults.cardColors(containerColor = Panel, contentColor = Ink),
     ) {
@@ -352,7 +373,7 @@ private fun RoomCard(
                 Column(Modifier.weight(1.08f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        RoomPictogram(room.id, 32.dp)
+                        RoomPictogram(room.id, 32.dp, framed = false)
                         Text(room.name, style = MaterialTheme.typography.titleSmall,
                             fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -415,7 +436,7 @@ private fun RoomCard(
             text = {
                 Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ValveRecoveryActions(room.id, model)
+                    ValveRecoveryActions(room.id, room.name, model)
                     ReadingRow("Room temperature", room.temperature, model, ::degrees)
                     ReadingRow("Target", displayedTarget, model, ::degrees)
                     ReadingRow("Humidity", room.humidity, model) { "${it.roundToInt()}%" }
@@ -436,7 +457,7 @@ private fun RoomCard(
 }
 
 @Composable
-private fun ValveRecoveryActions(roomId: String, model: DashboardModel) {
+private fun ValveRecoveryActions(roomId: String, roomName: String, model: DashboardModel) {
     var status by remember(roomId) { mutableStateOf<ValveRecoveryStatus?>(null) }
     var pending by remember(roomId) { mutableStateOf<String?>(null) }
     var outcome by remember(roomId) { mutableStateOf<String?>(null) }
@@ -456,7 +477,11 @@ private fun ValveRecoveryActions(roomId: String, model: DashboardModel) {
             }
         }
     }
-    val report = status?.takeIf { it.enabled } ?: return
+    val report = status ?: return
+    if (!report.enabled) {
+        report.radiatorHealth?.let { RadiatorHealthActions(it, roomName, model, model.current) }
+        return
+    }
     Text("Reporting recovery", style = MaterialTheme.typography.titleMedium)
     fun start(action: String) {
         pending = action
@@ -503,11 +528,12 @@ private fun ValveRecoveryActions(roomId: String, model: DashboardModel) {
     Text("Last thermostat report · ${reportAge(report.lastReportAt)}")
     Text("Last valve demand · ${reportAge(report.lastDemandAt)}")
     report.currentValveTarget?.let { Text("Valve display target · ${degrees(it)}") }
+    report.radiatorHealth?.let { RadiatorHealthActions(it, roomName, model, model.current) }
     HorizontalDivider(color = Color(0xFFDCE0D8))
 }
 
 @Composable
-private fun HumidityDrop(percent: Int?) {
+internal fun HumidityDrop(percent: Int?, iconSize: Dp = 26.dp) {
     val (level, fillHeight) = when (percent) {
         null -> "Humidity unavailable" to 0f
         in 0..29 -> "Low humidity" to 5f
@@ -518,7 +544,7 @@ private fun HumidityDrop(percent: Int?) {
         PathParser().parsePathString("M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z").toPath()
     }
     val water = Color(0xFF27618A)
-    Canvas(Modifier.size(26.dp).semantics { contentDescription = level }) {
+    Canvas(Modifier.size(iconSize).semantics { contentDescription = level }) {
         scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             clipPath(outline) {
                 drawRect(water, Offset(0f, 22f - fillHeight), Size(24f, fillHeight))

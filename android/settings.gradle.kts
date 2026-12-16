@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Home Console"
-include(":app")
+include(":app", ":wear")
