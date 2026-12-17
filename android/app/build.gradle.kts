@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id("com.android.application") version "9.5.3"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
 }
@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.homesmartmesh.homeconsole"
         minSdk = 33
         targetSdk = 37
-        versionCode = 36
-        versionName = "0.9.0"
+        versionCode = 37
+        versionName = "0.9.1"
         val origin = providers.gradleProperty("homeConsoleOrigin").getOrElse("https://10.0.0.91:8443")
         require(origin.matches(Regex("https?://[A-Za-z0-9.:-]+/?"))) { "Invalid Home Console origin" }
         buildConfigField("String", "HOME_API_ORIGIN", '"' + origin + '"')

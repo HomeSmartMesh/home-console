@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -219,7 +220,7 @@ internal fun HomeSwitch(
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(52.dp, 32.dp).background(track, CircleShape).border(2.dp, border, CircleShape),
+        Box(Modifier.requiredSize(52.dp, 32.dp).background(track, CircleShape).border(2.dp, border, CircleShape),
             contentAlignment = Alignment.CenterStart) {
             Box(
                 Modifier.offset(x = center - knob / 2)

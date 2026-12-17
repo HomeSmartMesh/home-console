@@ -156,7 +156,7 @@ private fun RoomLane(
                 humidity?.observedAt?.let { age(it, model.now) }, unit = "%",
             )
         }
-        Box(Modifier.width(46.dp).heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.width(52.dp).heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
             if (lighting?.controllable == true) {
                 val on = lighting.on
                 LightSwitch(
