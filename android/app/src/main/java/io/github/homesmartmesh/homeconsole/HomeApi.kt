@@ -82,7 +82,7 @@ internal data class SocketMeter(
 )
 
 internal enum class SocketPeriod(val query: String, val label: String, val description: String) {
-    Day("24h", "24 h", "Hourly peak watts"),
+    Day("24h", "24 h", "Power over 24 hours"),
     Month("30d", "30 d", "Daily energy"),
     Year("365d", "365 d", "Monthly energy"),
 }
@@ -91,7 +91,12 @@ internal data class EnergyTotal(val kWh: Double, val partial: Boolean)
 internal data class MeterHistory(val day: EnergyTotal?, val month: EnergyTotal?, val trend: List<Double?>)
 internal data class SocketHistory(
     val available: Boolean, val meters: Map<String, MeterHistory>, val end: Long? = null,
-    val supportsPeriods: Boolean = false,
+    val supportsPeriods: Boolean = false, val supportsPowerDetail: Boolean = false,
+)
+/** Stored power readings over the last 24 h, unaveraged: [offsets] are seconds after [start]. */
+internal data class SocketPowerDetail(
+    val available: Boolean, val start: Long = 0, val end: Long = 0,
+    val offsets: IntArray = IntArray(0), val watts: DoubleArray = DoubleArray(0),
 )
 internal data class SocketEnergyBar(val start: Long, val kWh: Double?, val partial: Boolean)
 internal data class SocketEnergyHistory(
@@ -268,7 +273,19 @@ internal class HomeApi(url: String) {
             )
         }
         val end = if (result.isNull("end")) null else result.getLong("end")
-        return SocketHistory(result.optBoolean("available"), meters, end, result.optBoolean("energyPeriods"))
+        return SocketHistory(result.optBoolean("available"), meters, end, result.optBoolean("energyPeriods"),
+            result.optBoolean("powerDetail"))
+    }
+
+    suspend fun socketPower(network: Network?, meter: String): SocketPowerDetail {
+        val id = android.net.Uri.encode(meter)
+        val result = request(network, "sockets/history?period=${SocketPeriod.Day.query}&id=$id")
+        if (!result.optBoolean("available")) return SocketPowerDetail(false)
+        val offsets = result.getJSONArray("offsets")
+        val watts = result.getJSONArray("watts")
+        require(offsets.length() == watts.length())
+        return SocketPowerDetail(true, result.getLong("start"), result.getLong("end"),
+            IntArray(offsets.length()) { offsets.getInt(it) }, DoubleArray(watts.length()) { watts.getDouble(it) })
     }
 
     suspend fun socketEnergy(network: Network?, meter: String, period: SocketPeriod): SocketEnergyHistory {

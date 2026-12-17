@@ -42,9 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +64,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private val MeterPanel = Color(0xFFFCFCF7)
 private val RoomHeader = Color(0xFFDCE8DE)
@@ -164,8 +168,17 @@ private fun SocketMeterRow(
     LaunchedEffect(showExpanded, supportsPeriods, period, model.current) {
         if (showExpanded && supportsPeriods && period == SocketPeriod.Month) model.loadSocketPeriod(meter.id, period)
     }
+    val supportsPowerDetail = history?.supportsPowerDetail == true
+    LaunchedEffect(showExpanded, supportsPowerDetail, period, model.current) {
+        if (showExpanded && supportsPowerDetail && period == SocketPeriod.Day) while (true) {
+            model.loadSocketPower(meter.id)
+            delay(60_000)
+        }
+    }
     val end = history?.end
     val live = watts?.takeIf { fresh && end != null && stamp > end }
+    val powerDetail = if (supportsPowerDetail) model.socketPower[meter.id] else null
+    val detailLive = watts?.takeIf { fresh && powerDetail != null && stamp > powerDetail.end }
 
     val action = if (meter.configured) Modifier.clickable(
         role = Role.Button,
@@ -211,7 +224,8 @@ private fun SocketMeterRow(
             Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ExpandedSocketChart(energy, watts, live, supportsPeriods, period, history?.available,
-                    model.socketPeriods[meter.id to SocketPeriod.Month], model.socketPeriods[meter.id to SocketPeriod.Year])
+                    model.socketPeriods[meter.id to SocketPeriod.Month], model.socketPeriods[meter.id to SocketPeriod.Year],
+                    supportsPowerDetail, powerDetail, detailLive)
             }
         }
     }
@@ -303,6 +317,7 @@ private fun SocketChartHeader(supportsPeriods: Boolean, period: SocketPeriod, wa
 private fun ExpandedSocketChart(
     energy: MeterHistory?, watts: Double?, live: Double?, supportsPeriods: Boolean,
     period: SocketPeriod, available: Boolean?, monthly: SocketEnergyHistory?, yearly: SocketEnergyHistory?,
+    supportsPowerDetail: Boolean, powerDetail: SocketPowerDetail?, detailLive: Double?,
 ) {
     val buckets = energy?.trend.orEmpty()
     val peak = buckets.filterNotNull().maxOrNull()
@@ -313,12 +328,22 @@ private fun ExpandedSocketChart(
         SocketPeriod.Year -> yearly
     }
     when {
-        period == SocketPeriod.Day && peak != null ->
-            PowerTrend(buckets, peak, watts, live, fontScale, Modifier.fillMaxWidth())
+        period == SocketPeriod.Day && supportsPowerDetail && powerDetail?.available == true && powerDetail.watts.isNotEmpty() ->
+            PowerTrend(powerDetail.watts.max(), watts, detailLive, fontScale,
+                "Line chart of stored power readings over the last 24 hours", Modifier.fillMaxWidth()) { y ->
+                drawPowerSteps(powerDetail, y)
+            }
+        period == SocketPeriod.Day && !supportsPowerDetail && peak != null ->
+            PowerTrend(peak, watts, live, fontScale, "Line chart of hourly maximum watts over 24 hours",
+                Modifier.fillMaxWidth()) { y -> drawTrend(buckets, y) }
         period != SocketPeriod.Day && selected?.bars?.any { it.kWh != null } == true ->
             EnergyBars(selected.bars, period, fontScale)
         else -> {
-            val ready = if (period == SocketPeriod.Day) available else selected?.available
+            val ready = when {
+                period != SocketPeriod.Day -> selected?.available
+                supportsPowerDetail -> powerDetail?.available
+                else -> available
+            }
             Box(Modifier.fillMaxWidth().height(104.dp * fontScale), contentAlignment = Alignment.CenterStart) {
                 Text(when (ready) {
                     null -> "Loading history…"
@@ -372,7 +397,8 @@ private fun EnergyValue(total: EnergyTotal?, loading: Boolean = false) {
 
 @Composable
 private fun PowerTrend(
-    values: List<Double?>, peak: Double, watts: Double?, live: Double?, fontScale: Float, modifier: Modifier,
+    peak: Double, watts: Double?, live: Double?, fontScale: Float, summary: String, modifier: Modifier,
+    plot: DrawScope.(y: (Double) -> Float) -> Unit,
 ) {
     val maximum = powerScale(peak, live)
     val plotHeight = 104.dp * fontScale
@@ -387,7 +413,7 @@ private fun PowerTrend(
     } else maximumY
     val baselineY = if (liveY != null && liveY > bottom - labelGap) liveY + labelGap else bottom
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        DetailedTrend(values, live, bottom, maximumY, liveY, ::y, Modifier.weight(1f).height(plotHeight))
+        DetailedTrend(summary, live, bottom, maximumY, liveY, ::y, Modifier.weight(1f).height(plotHeight), plot)
         Box(Modifier.height(plotHeight).widthIn(min = 110.dp * fontScale)) {
             if (peak > 0.0) TrendLabel("Max ${meterNumber(peak, 1)} W", peakLabelY, fontScale)
             if (liveY != null) TrendLabel("Now", liveY, fontScale)
@@ -407,17 +433,17 @@ private fun TrendLabel(text: String, y: Dp, fontScale: Float) {
 
 @Composable
 private fun DetailedTrend(
-    values: List<Double?>, live: Double?, bottom: Dp, maximumY: Dp, liveY: Dp?,
-    y: (Double) -> Dp, modifier: Modifier,
+    summary: String, live: Double?, bottom: Dp, maximumY: Dp, liveY: Dp?,
+    y: (Double) -> Dp, modifier: Modifier, plot: DrawScope.(y: (Double) -> Float) -> Unit,
 ) {
     val description = buildString {
-        append("Line chart of hourly maximum watts over 24 hours")
+        append(summary)
         if (live != null) append(", dashed guide at ${meterNumber(live, 1)} live watts")
     }
     Canvas(modifier.semantics { contentDescription = description }) {
         drawLine(Divider, Offset(0f, bottom.toPx()), Offset(size.width, bottom.toPx()), 1.dp.toPx())
         drawLine(Divider, Offset(0f, maximumY.toPx()), Offset(size.width, maximumY.toPx()), 1.dp.toPx())
-        drawTrend(values) { y(it).toPx() }
+        plot { y(it).toPx() }
         if (liveY != null) {
             drawLine(TrendColor.copy(alpha = 0.65f), Offset(0f, liveY.toPx()), Offset(size.width, liveY.toPx()),
                 strokeWidth = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
@@ -435,6 +461,32 @@ private fun CompactTrend(values: List<Double?>, live: Double?, modifier: Modifie
 }
 
 private fun powerScale(peak: Double, live: Double?) = maxOf(peak, live ?: 0.0).takeIf { it > 0.0 } ?: 1.0
+
+/**
+ * Draws every stored reading without averaging. A reading holds until the next one, as reports arrive on change or
+ * on a timer; a gap longer than the longest report interval breaks the line instead of inventing a value.
+ */
+private fun DrawScope.drawPowerSteps(detail: SocketPowerDetail, y: (Double) -> Float) {
+    val span = (detail.end - detail.start).toFloat()
+    if (span <= 0f || detail.offsets.isEmpty()) return
+    fun x(offset: Int) = size.width * offset / span
+    val path = Path()
+    detail.offsets.forEachIndexed { index, offset ->
+        val point = y(detail.watts[index])
+        if (index > 0 && offset - detail.offsets[index - 1] <= MaxHoldSeconds) {
+            path.lineTo(x(offset), y(detail.watts[index - 1]))
+            path.lineTo(x(offset), point)
+        } else {
+            if (index > 0) path.lineTo(x(detail.offsets[index - 1] + 30), y(detail.watts[index - 1]))
+            path.moveTo(x(offset), point)
+        }
+    }
+    val last = detail.offsets.last()
+    path.lineTo(x(minOf(span.toInt(), last + MaxHoldSeconds)), y(detail.watts.last()))
+    drawPath(path, TrendColor, style = Stroke(1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
+private const val MaxHoldSeconds = 3_900
 
 private fun DrawScope.drawTrend(values: List<Double?>, y: (Double) -> Float) {
     val margin = 1.dp.toPx()

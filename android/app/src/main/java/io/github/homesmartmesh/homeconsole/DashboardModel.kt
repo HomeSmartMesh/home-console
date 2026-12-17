@@ -78,6 +78,9 @@ internal class DashboardModel : ViewModel() {
         private set
     private val socketHistoryLock = Mutex()
     private val socketPeriodFetchedAt = mutableMapOf<Pair<String, SocketPeriod>, Long>()
+    var socketPower by mutableStateOf<Map<String, SocketPowerDetail>>(emptyMap())
+        private set
+    private val socketPowerFetchedAt = mutableMapOf<String, Long>()
 
     var reachable by mutableStateOf<Boolean?>(null)
         private set
@@ -284,6 +287,26 @@ internal class DashboardModel : ViewModel() {
         activeNetwork = null
         current = false
         batteryFeedCurrent = false
+    }
+
+    suspend fun loadSocketPower(meter: String) = socketHistoryLock.withLock {
+        if (!current) return@withLock
+        val expires = socketPowerFetchedAt[meter] ?: 0L
+        if (now < expires) return@withLock
+        val network = activeNetwork
+        val detail = try {
+            api.socketPower(network, meter)
+        } catch (_: IOException) {
+            SocketPowerDetail(false)
+        } catch (_: JSONException) {
+            SocketPowerDetail(false)
+        } catch (_: IllegalArgumentException) {
+            SocketPowerDetail(false)
+        }
+        currentCoroutineContext().ensureActive()
+        if (!current || activeNetwork != network) return@withLock
+        if (detail.available || socketPower[meter]?.available != true) socketPower += meter to detail
+        socketPowerFetchedAt[meter] = now + if (detail.available) 60 else 30
     }
 
     suspend fun loadSocketPeriod(meter: String, period: SocketPeriod) = socketHistoryLock.withLock {
