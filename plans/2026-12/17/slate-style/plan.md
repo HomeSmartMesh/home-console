@@ -20,4 +20,4 @@ The decisions:
 - **Kept as they are:** the humidity drop with its level variants, the window and thermometer icons, and the balcony plant icon.
 - **Cards and sections.** Cards are unframed, and room sections have plain titles. Icons are bare at 24 dp. The freshness dot comes after the name. Values have muted units.
 
-The accepted style is recorded in the [Android specification](../../../../specification/android.md#visual-style).
+The accepted style is recorded in the [UI design specification](../../../../specification/ui-design.md).

@@ -46,7 +46,7 @@ Poster Light and the Sonos-related controls can follow using their existing devi
 
 The launcher icon shows a teal cutaway house with a lit pendant and a cream radiator. Android applies its launcher mask to the adaptive icon. [Launcher icon artwork and decision](../plans/2026-12/15/launcher-icon/plan.md)
 
-See the [Android platform and distribution baseline](android.md) for device support, adaptive layout, permission behavior, and release installation.
+See the [Android platform and distribution baseline](android.md) for device support, adaptive layout, permission behavior, and release installation. See the [UI design](ui-design.md) for the visual style.
 
 ## System boundaries
 
