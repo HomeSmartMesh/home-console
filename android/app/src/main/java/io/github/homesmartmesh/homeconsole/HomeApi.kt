@@ -390,6 +390,9 @@ internal class HomeApi(url: String) {
                     )
                 },
                 item.optJSONObject("radiatorHealth")?.let(RadiatorHealth::parse),
+                transitionAt = item.optJSONObject("contactTransition")?.epochOrNull("at"),
+                transitionClosed = item.optJSONObject("contactTransition")?.optBoolean("closed"),
+                lastInterviewAt = item.epochOrNull("lastInterviewAt"),
             )
         })
     }

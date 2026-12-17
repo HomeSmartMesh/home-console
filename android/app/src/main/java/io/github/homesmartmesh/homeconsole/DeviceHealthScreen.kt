@@ -69,9 +69,13 @@ internal data class DeviceHealthEntry(
     val linkQuality: Int? = null,
     val fields: List<HealthField> = emptyList(),
     val radiatorHealth: RadiatorHealth? = null,
+    /** The last real open or close report. A check-in repeats the state without showing a change. */
+    val transitionAt: Long? = null,
+    val transitionClosed: Boolean? = null,
+    val lastInterviewAt: Long? = null,
 ) {
     val anyLate: Boolean get() = fields.any { it.late }
-    val attention: Boolean get() = radiatorHealth?.attention == true || status in setOf("join_needed", "interview_incomplete", "overdue", "field_stale", "reporting_stopped")
+    val attention: Boolean get() = radiatorHealth?.attention == true || status in setOf("join_needed", "interview_incomplete", "overdue", "field_stale", "reporting_stopped", "contact_test_needed")
     /** Null when the backend has no comparison, true when fewer clusters than a working peer of the same model. */
     val clustersMissing: Boolean? get() {
         val count = clusterCount ?: return null
@@ -106,6 +110,7 @@ internal data class DeviceHealthEntry(
         "field_stale" -> "Field not updating"
         "reporting_stopped" -> "Reporting stopped"
         "contact_observed" -> "Contact report seen"
+        "contact_test_needed" -> "Contact test needed"
         "registered", "contact_unverified" -> "Registered"
         "disabled" -> "Disabled"
         else -> "Unknown"
@@ -304,6 +309,14 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
                             RadiatorHealthActions(it, device.name, model, live)
                         }
                         if (device.fields.isNotEmpty()) FieldsSection(device, live, model.now)
+                        if (device.transitionAt != null || device.lastInterviewAt != null) {
+                            DetailSection("Contact", buildList {
+                                add("Last open or close" to (device.transitionAt?.let {
+                                    "${if (device.transitionClosed == true) "Closed" else "Opened"} · ${age(it, model.now)}"
+                                } ?: "None seen"))
+                                device.lastInterviewAt?.let { add("Interviewed" to age(it, model.now)) }
+                            }, highlight = if (device.status == "contact_test_needed") "Last open or close" else null)
+                        }
                         DetailSection("Radio", buildList {
                             add("Link quality" to (device.linkQuality?.let { "LQI $it" } ?: "Unknown") +
                                 (device.lastSeen?.let { " · ${age(it, model.now)}" } ?: ""))
@@ -329,6 +342,8 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
                     if (live) when (device.status) {
                         "join_needed" -> Text("Check the installed sensor and join it through Zigbee2MQTT.")
                         "overdue" -> Text("Check power and radio reachability.")
+                        "contact_test_needed" -> Text("No open or close since the last interview. Check-ins only repeat " +
+                            "the state. Open and close it once; if nothing arrives, check the magnet position.")
                         "field_stale" -> Text("${device.fields.filter { it.stale }.joinToString { it.label }} stopped updating. " +
                             "Reconfigure reporting to set up its reports again. If nothing follows, check power and radio reachability.")
                         else -> Unit
