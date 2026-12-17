@@ -18,12 +18,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 
-private val Panel = Color(0xFFFCFCF7)
-private val Detail = Color(0xFFEAF1E9)
-private val Label = Color(0xFF485B50)
+private val Panel = HomeColors.Card
+private val Detail = HomeColors.Inset
+private val Label = HomeColors.Muted
 private val Attention = Color(0xFF90501F)
-private val Fresh = Color(0xFF12814C)
-private val frame = RoundedCornerShape(14.dp)
+private val Fresh = HomeColors.Fresh
+private val frame = CardShape
 
 private enum class BatteryView(val label: String) {
     Attention("Attention first"), Rooms("By room"), Table("Table"),
@@ -76,10 +76,10 @@ internal fun BatteriesScreen(model: DashboardModel, wide: Boolean) {
         BatteryView.Attention -> {
             val flagged = remember(snapshot) { snapshot.devices.filter { it.needsAttention }.sortedByBatteryField(BatterySort.Battery, false) }
             val other = remember(snapshot) { snapshot.devices.filterNot { it.needsAttention } }
-            Text(if (flagged.isEmpty()) "No devices need attention" else "Check first", style = MaterialTheme.typography.titleMedium)
+            SectionTitle(if (flagged.isEmpty()) "No devices need attention" else "Check first")
             BatteryGroup(flagged, true, selected, model.now, live, toggle, history)
             if (other.isNotEmpty()) {
-                Text("Other devices", style = MaterialTheme.typography.titleMedium)
+                SectionTitle("Other devices")
                 BatteryGroup(other, true, selected, model.now, live, toggle, history)
             }
         }
@@ -131,7 +131,7 @@ private fun WideBatteryTable(
     history: @Composable (BatteryDevice) -> Unit,
     onSort: (BatterySort) -> Unit,
 ) {
-    Surface(Modifier.fillMaxWidth(), shape = frame, color = Panel) {
+    HomeCard {
         Column {
             Row(Modifier.fillMaxWidth().background(Detail).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,7 +150,7 @@ private fun WideBatteryTable(
             devices.forEach { device ->
                 key(device.key) {
                     val expanded = selected == device.key
-                    HorizontalDivider(color = Detail)
+                    HorizontalDivider(color = HomeColors.Divider)
                     Column(Modifier.fillMaxWidth().revealOnExpand(expanded)) {
                         Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { toggle(device) }
                             .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
@@ -159,7 +159,7 @@ private fun WideBatteryTable(
                             Row(Modifier.weight(BatterySort.Device.columnWeight), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 BatteryDeviceIcon(device.type)
-                                Text(device.name, style = MaterialTheme.typography.titleSmall)
+                                Text(displayName(device.name), style = MaterialTheme.typography.titleSmall)
                             }
                             Text(device.room, Modifier.weight(BatterySort.Room.columnWeight), style = MaterialTheme.typography.bodySmall)
                             Text(device.typeLabel, Modifier.weight(BatterySort.Type.columnWeight), style = MaterialTheme.typography.bodySmall)
@@ -214,15 +214,15 @@ private fun BatteryGroup(
     table: Boolean = false,
 ) {
     if (devices.isEmpty()) return
-    Surface(Modifier.fillMaxWidth(), shape = frame, color = Panel, border = androidx.compose.foundation.BorderStroke(1.dp, Detail)) {
+    if (room != null) {
+        Row(Modifier.padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RoomPictogram(room.lowercase().replace(" ", ""), 20.dp, framed = false)
+            SectionTitle(room, Modifier.padding(bottom = 4.dp))
+        }
+    }
+    HomeCard {
         Column {
-            if (room != null) {
-                Row(Modifier.fillMaxWidth().background(Detail).padding(10.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RoomPictogram(room.lowercase().replace(" ", ""), 32.dp)
-                    Text(room, style = MaterialTheme.typography.titleMedium)
-                }
-            }
             if (table) {
                 Row(Modifier.fillMaxWidth().background(Detail).padding(horizontal = 12.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,7 +233,7 @@ private fun BatteryGroup(
             }
             devices.forEachIndexed { index, device ->
                 key(device.key) {
-                    if (index > 0) HorizontalDivider(color = Detail)
+                    if (index > 0) HorizontalDivider(color = HomeColors.Divider)
                     BatteryRow(device, showRoom, table, selected == device.key, now, live, history) { toggle(device) }
                 }
             }
@@ -252,25 +252,29 @@ private fun BatteryRow(
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
                 .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                .padding(start = CardPadding, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             BatteryDeviceIcon(device.type)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(device.name, style = MaterialTheme.typography.titleSmall, maxLines = if (table) 2 else Int.MAX_VALUE,
-                    overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(displayName(device.name), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                        maxLines = if (table) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+                    if (!table) BatteryContact(contactColor, if (device.lastSeen == null) "unknown"
+                        else contactAge.removeSuffix(" ago"))
+                }
                 Text(if (showRoom) "${device.room} · ${device.typeLabel}" else device.typeLabel,
                     style = MaterialTheme.typography.bodySmall, color = Label)
                 if (device.cell != null) Text(device.cellLabel, style = MaterialTheme.typography.labelMedium, color = Label)
-                if (!table) BatteryContact(contactColor, if (device.lastSeen == null) "Last seen unknown" else "Seen $contactAge")
                 Text(changedSince(device, now), style = MaterialTheme.typography.bodySmall, color = Label)
             }
             Column(if (table) Modifier.width(55.dp) else Modifier.widthIn(min = 60.dp)) {
-                Text(batteryPercent(device), style = MaterialTheme.typography.titleMedium, color = batteryLevelColor(device))
+                ValueText(device.percent.value?.let { format(it, 1) }, "%", MaterialTheme.typography.titleMedium,
+                    color = batteryLevelColor(device))
                 if (device.voltage.value != null) Text(batteryVoltage(device), style = MaterialTheme.typography.bodySmall, color = Label)
             }
             if (table) Box(Modifier.width(69.dp)) { BatteryContact(contactColor, contactAge) }
-            else Text(if (expanded) "⌃" else "⌄", color = Label)
+            ExpandChevron(expanded)
         }
         if (expanded) BatteryDetails(device, now, history)
     }
@@ -298,14 +302,15 @@ private fun batteryLevelColor(device: BatteryDevice) =
 @Composable
 private fun BatteryContact(color: Color, label: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(6.dp).background(color, CircleShape))
-        Text(label, color = color, style = MaterialTheme.typography.labelSmall)
+        Box(Modifier.size(7.dp).background(color, CircleShape))
+        Text(label, color = if (color == Fresh) Label else color, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 
 @Composable
 private fun BatteryDetails(device: BatteryDevice, now: Long, history: @Composable (BatteryDevice) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Detail).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    ExpandedInset(Modifier.padding(start = CardPadding, end = CardPadding, bottom = CardPadding), spacing = 4.dp) {
+        if (displayName(device.name) != device.name) Text(device.name, style = MaterialTheme.typography.labelSmall, color = Label)
         Text("${device.model} · ${device.transport.replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.bodySmall)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BatteryCellPictogram(device.cell)
@@ -355,5 +360,5 @@ private fun BatteryDeviceIcon(type: String) {
         "contact" -> "M4 5H11V19H4Z M15 7H20V17H15Z"
         else -> "M4 7H19V17H4Z M19 10H22V14H19 M7 12H15"
     }
-    ControlPictogram(path, Label, Modifier.size(30.dp).background(Detail, RoundedCornerShape(8.dp)).padding(5.dp))
+    ControlPictogram(path, HomeColors.Ink, Modifier.size(24.dp))
 }

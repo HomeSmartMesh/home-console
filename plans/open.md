@@ -2,6 +2,7 @@
 
 | Packet | Owner | Next action |
 | --- | --- | --- |
+| [Slate style unification](2026-12/17/slate-style/plan.md) | Home Console | Check font scale 1.3 and the Tab S7+ layouts |
 | [Live Home room history](2026-12/15/live-home-history/plan.md) | Home Console and Home Automation | Verify the physical contact transition against the rolling timeline |
 | [Wear OS Office light proof of concept](2026-12/13/watch-office-light/plan.md) | Home Console | Verify the read-only relay on the phone and Watch4 after the shared handset handoff |
 | [Room-by-room power monitoring](2026-12/09/socket-monitoring/plan.md) | Home Console and Home Automation | Verify history through Silent using an MQTT-bucket read token |

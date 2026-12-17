@@ -6,7 +6,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -256,23 +258,21 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
     }
     devices.forEachIndexed { index, device ->
         if (tab == HealthTab.All && (index == 0 || device.room != devices[index - 1].room)) {
-            Text(device.room ?: "Room not assigned", style = MaterialTheme.typography.titleMedium)
+            SectionTitle(device.room ?: "Room not assigned", Modifier.padding(start = 4.dp))
         }
         val expanded = selected == device.id
-        Surface(
-            Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable {
-                selected = if (expanded) null else device.id
-            },
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        HomeCard(Modifier.revealOnExpand(expanded)) {
+            Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { selected = if (expanded) null else device.id }
+                .padding(start = CardPadding, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    HealthDeviceIcon(device)
                     val room = device.room.takeIf { tab == HealthTab.Attention }
                     val muted = MaterialTheme.colorScheme.onSurfaceVariant
                     Text(
                         buildAnnotatedString {
-                            append(device.name)
+                            append(displayName(device.name))
                             room?.let { withStyle(SpanStyle(color = muted, fontWeight = FontWeight.Normal)) { append(" · $it") } }
                         },
                         Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
@@ -283,8 +283,9 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelLarge,
                     )
+                    ExpandChevron(expanded)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 34.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val small = MaterialTheme.typography.bodySmall
                     Text(
                         device.clusterSummary ?: "—", Modifier.weight(0.8f), maxLines = 1,
@@ -301,8 +302,11 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
                         color = lqiColor(device.linkQuality))
                     FieldAges(device, live, model.now, Modifier.weight(0.9f))
                 }
-                if (expanded) {
-                    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            if (expanded) {
+                ExpandedInset(Modifier.padding(start = CardPadding, end = CardPadding, bottom = CardPadding), spacing = 8.dp) {
+                    if (displayName(device.name) != device.name) Text(device.name, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         device.radiatorHealth?.let {
                             if (device.label != device.registrationLabel) Text(device.registrationLabel)
@@ -360,6 +364,20 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
             }
         }
     }
+}
+
+@Composable
+private fun HealthDeviceIcon(device: DeviceHealthEntry) {
+    val names = device.fields.map { it.name }.toSet()
+    val path = when {
+        "contact" in names || device.closed != null -> "M4 5H11V19H4Z M15 7H20V17H15Z"
+        "pi_heating_demand" in names || "local_temperature" in names -> "M3 8H21V17H3Z M7 8V17 M12 8V17 M17 8V17 M5 17V20 M19 17V20"
+        "temperature" in names && "humidity" in names -> "M9 14V5A3 3 0 0 1 15 5V14A5 5 0 1 1 9 14 M12 8V17 M12 18H12.1"
+        "power" in names -> "M9 3V8 M15 3V8 M6 8H18V12Q18 17 12 17Q6 17 6 12Z M12 17V21"
+        "action" in names -> "M5 3H19V21H5Z M8 7H16V17H8Z M8 11H16"
+        else -> "M12 3A9 9 0 1 1 12 21A9 9 0 1 1 12 3 M12 8V13 M12 16H12.1"
+    }
+    ControlPictogram(path, HomeColors.Ink, Modifier.size(24.dp))
 }
 
 @Composable

@@ -2,6 +2,9 @@ package io.github.homesmartmesh.homeconsole
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,15 +105,15 @@ internal data class RoomHistory(
     fun position(time: Long) = ((time - start).toFloat() / (end - start).coerceAtLeast(1)).coerceIn(0f, 1f)
 }
 
-private val timelinePaper = Color(0xFFF0F4EF)
-private val timelineGrid = Color(0xFFD8E1D9)
-private val historyBlue = Color(0xFF246A9B)
-private val historyRed = Color(0xFFA5343C)
+private val timelinePaper = HomeColors.Inset
+private val timelineGrid = HomeColors.Divider
+private val historyBlue = HomeColors.Humidity
+private val historyRed = HomeColors.Temperature
 private val openingBlue = Color(0xFF4F9ECD)
-private val knownClosed = Color(0xFFD9E2DD)
-private val unknownInk = Color(0xFFABB7B0)
-private val gutterInk = Color(0xFF485B55)
-private val guideInk = Color(0xFFBFCBC2)
+private val knownClosed = Color(0xFFDCE1E7)
+private val unknownInk = Color(0xFFAEB6C0)
+private val gutterInk = HomeColors.Muted
+private val guideInk = Color(0xFFC3CBD5)
 private const val ClimateGapSeconds = 3600L
 
 @Composable
@@ -133,7 +136,7 @@ internal fun RoomHistoryPanel(room: String, model: DashboardModel) {
         }
     }
     Column(
-        Modifier.fillMaxWidth().background(timelinePaper, RoundedCornerShape(12.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().background(timelinePaper, InsetShape).padding(CardPadding),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text("Room history", style = MaterialTheme.typography.titleSmall)
@@ -159,8 +162,13 @@ internal fun RoomHistoryPanel(room: String, model: DashboardModel) {
                     val coverage = current.contacts.any { contact -> contact.spans.any { it.state != null } }
                     val summary = if (!coverage) "Opening history unavailable" else
                         "$count ${if (count == 1) "opening" else "openings"} · ${duration(current.openSeconds)} recorded open"
-                    TextButton(onClick = { reportOpen = !reportOpen }) {
-                        Text(summary + if (reportOpen) "  −" else "  +")
+                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                        .clickable(role = Role.Button, onClickLabel = if (reportOpen) "Hide openings" else "Show openings") {
+                            reportOpen = !reportOpen
+                        }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(summary, Modifier.weight(1f), color = HomeColors.Accent,
+                            style = MaterialTheme.typography.labelLarge)
+                        ExpandChevron(reportOpen)
                     }
                     if (reportOpen) ContactReports(current)
                 }
@@ -171,7 +179,7 @@ internal fun RoomHistoryPanel(room: String, model: DashboardModel) {
 
 /** Every lane shares this plot-plus-gutter split so plot edges stay identical. */
 @Composable
-private fun Lane(plotHeight: Dp?, plot: @Composable (Modifier) -> Unit, gutter: @Composable () -> Unit = {}) {
+internal fun Lane(plotHeight: Dp?, plot: @Composable (Modifier) -> Unit, gutter: @Composable () -> Unit = {}) {
     val gutterWidth = 42.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     fun Modifier.laneHeight() = if (plotHeight == null) this else height(plotHeight)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -181,7 +189,7 @@ private fun Lane(plotHeight: Dp?, plot: @Composable (Modifier) -> Unit, gutter: 
 }
 
 @Composable
-private fun GutterLabel(text: String, centerY: Dp, color: Color = gutterInk, bold: Boolean = false) {
+internal fun GutterLabel(text: String, centerY: Dp, color: Color = gutterInk, bold: Boolean = false) {
     val height = 16.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     // A label may be taller than a 13 dp track lane: measure it unbounded and centre it on centerY.
     Box(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset(y = centerY - height / 2).height(height),
@@ -192,7 +200,7 @@ private fun GutterLabel(text: String, centerY: Dp, color: Color = gutterInk, bol
 }
 
 @Composable
-private fun TimeAxis() {
+internal fun TimeAxis() {
     Lane(null, { modifier -> TimeTicks(modifier) })
 }
 
@@ -215,7 +223,7 @@ private fun TimeTicks(modifier: Modifier) {
 }
 
 @Composable
-private fun Heading(label: String, summary: String) {
+internal fun Heading(label: String, summary: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
         if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.labelSmall)

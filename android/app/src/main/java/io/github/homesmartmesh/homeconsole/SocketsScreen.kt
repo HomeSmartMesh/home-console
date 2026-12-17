@@ -66,15 +66,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-private val MeterPanel = Color(0xFFFCFCF7)
-private val RoomHeader = Color(0xFFDCE8DE)
-private val RoomOutline = Color(0xFF9AAF9E)
-private val Divider = Color(0xFFDCE4DB)
-private val MeterLabel = Color(0xFF485B55)
+private val Divider = HomeColors.Divider
+private val MeterLabel = HomeColors.Muted
 private val TrendColor = Color(0xFF386C78)
-private val VerifiedGreen = Color(0xFF13B563)
-private val NeutralDot = Color(0xFF767D72)
-private val RelayOn = Color(0xFFFFD833)
 private const val ReportAgeSeconds = 60L
 private const val FreshPowerSeconds = 300L
 private val RoomOrder = listOf("bathroom", "kitchen", "office", "livingroom")
@@ -100,9 +94,9 @@ internal fun SocketsScreen(model: DashboardModel, wide: Boolean) {
     val rooms = meters.groupBy { it.room.lowercase(Locale.ROOT).filter(Char::isLetterOrDigit) }
         .entries.sortedBy { RoomOrder.indexOf(it.key).takeIf { index -> index >= 0 } ?: RoomOrder.size }
     val columns = if (wide) 2 else 1
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(CardGap)) {
         rooms.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CardGap)) {
                 row.forEach { (id, devices) ->
                     SocketRoomLane(id, devices, history, model, expandedId, Modifier.weight(1f)) { meterId ->
                         expandedId = if (expandedId == meterId) null else meterId
@@ -124,24 +118,20 @@ private fun SocketRoomLane(
     modifier: Modifier,
     toggleMeter: (String) -> Unit,
 ) {
-    Card(
-        modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, RoomOutline),
-        colors = CardDefaults.cardColors(containerColor = MeterPanel),
-    ) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(CardGap)) {
         Row(
-            Modifier.fillMaxWidth().background(RoomHeader).padding(horizontal = 10.dp, vertical = 7.dp),
+            Modifier.padding(start = 4.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RoomPictogram(id, 32.dp)
-            Text(devices.first().room, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            RoomPictogram(id, 20.dp, framed = false)
+            SectionTitle(devices.first().room, Modifier.semantics { heading() }.padding(bottom = 4.dp))
         }
         devices.forEach { meter ->
             key(meter.id) {
-                HorizontalDivider(color = Divider)
-                SocketMeterRow(meter, history, model, expandedId == meter.id) { toggleMeter(meter.id) }
+                HomeCard {
+                    SocketMeterRow(meter, history, model, expandedId == meter.id) { toggleMeter(meter.id) }
+                }
             }
         }
     }
@@ -187,9 +177,9 @@ private fun SocketMeterRow(
     ).semantics { stateDescription = if (showExpanded) "Expanded" else "Collapsed" } else Modifier
     Column(Modifier.fillMaxWidth().revealOnExpand(showExpanded), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.fillMaxWidth().then(action)
-            .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = if (showExpanded) 0.dp else 8.dp),
+            .padding(start = CardPadding, end = 4.dp, top = 6.dp, bottom = if (showExpanded) 0.dp else 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 SocketPictogram(meter.id)
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -199,13 +189,17 @@ private fun SocketMeterRow(
                     if (meter.configured) ReadingDot(fresh, watts, stamp, seconds, model.now)
                 }
                 SocketSwitch(meter, model)
+                if (meter.configured) ExpandChevron(showExpanded,
+                    label = if (showExpanded) "Hide ${meter.name} power chart" else "Show ${meter.name} power chart",
+                    onClick = toggleExpanded)
+                else Spacer(Modifier.size(40.dp))
             }
             when {
                 !meter.configured -> Text("No power feed found", color = MeterLabel, style = MaterialTheme.typography.bodySmall)
-                showExpanded -> SocketChartHeader(supportsPeriods, period, watts) { period = it }
+                showExpanded -> Unit
                 else -> {
                     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    Row(Modifier.fillMaxWidth().padding(end = 8.dp).heightIn(min = 48.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f).height(23.dp), contentAlignment = Alignment.CenterStart) {
                             if (hasTrend) CompactTrend(trend, live, Modifier.fillMaxWidth().height(23.dp))
@@ -221,8 +215,8 @@ private fun SocketMeterRow(
             }
         }
         if (showExpanded) {
-            Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ExpandedInset(Modifier.padding(start = CardPadding, end = CardPadding, bottom = CardPadding), spacing = 4.dp) {
+                SocketChartHeader(supportsPeriods, period, watts) { period = it }
                 ExpandedSocketChart(energy, watts, live, supportsPeriods, period, history?.available,
                     model.socketPeriods[meter.id to SocketPeriod.Month], model.socketPeriods[meter.id to SocketPeriod.Year],
                     supportsPowerDetail, powerDetail, detailLive)
@@ -241,16 +235,15 @@ private fun ReadingDot(fresh: Boolean, watts: Double?, stamp: Long?, seconds: Lo
         fresh -> "Current power reading"
         else -> "Last known power reading"
     }
-    Box(Modifier.size(7.dp).background(if (fresh) VerifiedGreen else NeutralDot, CircleShape)
-        .semantics { contentDescription = label })
+    FreshDot(fresh, label)
     if (shortAge != null) Text(shortAge, color = MeterLabel, style = MaterialTheme.typography.labelSmall,
         maxLines = 1, modifier = Modifier.semantics { contentDescription = age(stamp, now) })
 }
 
 @Composable
 private fun LivePower(watts: Double?, modifier: Modifier = Modifier) {
-    Text(watts?.let { "${meterNumber(it, 1)} W" } ?: "—", modifier,
-        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    ValueText(watts?.let { meterNumber(it, 1) }, "W", MaterialTheme.typography.headlineSmall, modifier,
+        fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
@@ -271,7 +264,7 @@ private fun SocketSwitch(meter: SocketMeter, model: DashboardModel) {
         on == false -> "Off"
         else -> "Unknown"
     }
-    Switch(
+    HomeSwitch(
         checked = on == true,
         onCheckedChange = { model.changeSocket(meter.id, it) },
         enabled = enabled,
@@ -279,9 +272,6 @@ private fun SocketSwitch(meter: SocketMeter, model: DashboardModel) {
             contentDescription = if (meter.controllable) "${meter.name} relay" else "${meter.name} relay, read-only"
             stateDescription = state
         },
-        colors = SwitchDefaults.colors(checkedTrackColor = RelayOn, checkedThumbColor = Color(0xFF3D3616),
-            disabledCheckedTrackColor = Color(0xFFA8B5AA), disabledCheckedThumbColor = MeterLabel,
-            disabledUncheckedTrackColor = Divider, disabledUncheckedThumbColor = NeutralDot),
         thumbContent = when {
             status == "overpower" -> { { Text("!", style = MaterialTheme.typography.labelSmall) } }
             on == null -> { { Text("?", style = MaterialTheme.typography.labelSmall) } }
@@ -292,25 +282,21 @@ private fun SocketSwitch(meter: SocketMeter, model: DashboardModel) {
 
 @Composable
 private fun SocketChartHeader(supportsPeriods: Boolean, period: SocketPeriod, watts: Double?, select: (SocketPeriod) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text("Live power", color = MeterLabel, style = MaterialTheme.typography.labelSmall)
+        LivePower(watts)
+    }
     if (supportsPeriods) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Live power", color = MeterLabel, style = MaterialTheme.typography.labelSmall)
-            LivePower(watts)
-        }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             SocketPeriod.entries.forEachIndexed { index, choice ->
                 SegmentedButton(selected = choice == period, onClick = { select(choice) },
                     shape = SegmentedButtonDefaults.itemShape(index, SocketPeriod.entries.size),
-                    label = { Text(choice.label) })
+                    icon = {}, label = { Text(choice.label) })
             }
         }
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(period.description, color = MeterLabel, style = MaterialTheme.typography.labelSmall)
-        ControlPictogram("M5 15L12 8L19 15", MeterLabel, Modifier.size(18.dp))
-    }
+    Text(period.description, Modifier.padding(top = 4.dp), color = MeterLabel, style = MaterialTheme.typography.labelSmall)
 }
 
 @Composable
@@ -350,7 +336,6 @@ private fun ExpandedSocketChart(
                     false -> "History unavailable"
                     true -> "No readings for this period"
                 }, color = MeterLabel, style = MaterialTheme.typography.bodySmall)
-                if (period == SocketPeriod.Day) LivePower(watts, Modifier.align(Alignment.CenterEnd))
             }
         }
     }
@@ -414,11 +399,10 @@ private fun PowerTrend(
     val baselineY = if (liveY != null && liveY > bottom - labelGap) liveY + labelGap else bottom
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         DetailedTrend(summary, live, bottom, maximumY, liveY, ::y, Modifier.weight(1f).height(plotHeight), plot)
-        Box(Modifier.height(plotHeight).widthIn(min = 110.dp * fontScale)) {
+        Box(Modifier.height(plotHeight).widthIn(min = 64.dp * fontScale)) {
             if (peak > 0.0) TrendLabel("Max ${meterNumber(peak, 1)} W", peakLabelY, fontScale)
             if (liveY != null) TrendLabel("Now", liveY, fontScale)
             TrendLabel("0 W", baselineY, fontScale)
-            LivePower(watts, Modifier.align(Alignment.CenterStart).padding(start = 27.dp * fontScale))
         }
     }
 }
@@ -562,8 +546,7 @@ private fun SocketPictogram(id: String) {
         "poster" -> "M4 4H20V20H4Z M7 16L11 12L14 15L17 11 M9 8H9.1"
         else -> "M9 4V8 M15 4V8 M7 8H17V12Q17 16 12 16Q7 16 7 12Z M12 16V21"
     }
-    ControlPictogram(path, MeterLabel,
-        Modifier.size(25.dp).background(RoomHeader, RoundedCornerShape(7.dp)).padding(4.dp))
+    ControlPictogram(path, HomeColors.Ink, Modifier.size(24.dp))
 }
 
 private fun meterNumber(value: Double, digits: Int) =

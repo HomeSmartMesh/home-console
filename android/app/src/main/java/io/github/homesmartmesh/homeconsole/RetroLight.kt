@@ -93,8 +93,8 @@ internal data class RetroFixture(
 
 private val CurveYellow = Color(0xFFFFD833)
 private val CurveInk = Color(0xFF795C16)
-private val CurveGrid = Color(0xFFD8E3D8)
-private val CurvePaper = Color(0xFFF2F6EE)
+private val CurveGrid = Color(0xFFD3DAE2)
+private val CurvePaper = Color.White
 private val CurveInset = 22.dp
 private val HandleHitRadius = 32.dp
 
@@ -126,20 +126,15 @@ internal fun RetroLightTile(fixture: RetroFixture, model: DashboardModel) {
         model.changeLighting("light", fixture.id, "curve", selection.json(), "Retro light")
     }
 
-    val shape = RoundedCornerShape(11.dp)
-    Column(
-        Modifier.fillMaxWidth().revealOnExpand(expanded).clip(shape).border(1.dp, CurveGrid, shape)
-            .background(if (expanded) CurvePaper else Color.Transparent).padding(horizontal = 8.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val label = if (expanded) "Hide brightness curve" else "Show brightness curve"
+    Column(Modifier.fillMaxWidth().revealOnExpand(expanded)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(
                 Modifier.weight(1f).heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide brightness curve" else "Show brightness curve") {
-                        expanded = !expanded
-                    },
+                    .clickable(role = Role.Button, onClickLabel = label) { expanded = !expanded },
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(if (expanded) "Retro light  −" else "Retro light  +", style = MaterialTheme.typography.titleSmall)
+                Text("Retro light", style = MaterialTheme.typography.titleSmall)
                 if (!fixture.available || !model.current) {
                     Text("Unavailable", style = MaterialTheme.typography.labelSmall)
                 }
@@ -160,6 +155,7 @@ internal fun RetroLightTile(fixture: RetroFixture, model: DashboardModel) {
                 )
                 Text("${curve.master}%", style = MaterialTheme.typography.labelSmall)
             }
+            ExpandChevron(expanded, label = label) { expanded = !expanded }
         }
         if (expanded && curve != null) {
             Row(

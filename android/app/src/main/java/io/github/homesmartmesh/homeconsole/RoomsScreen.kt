@@ -64,7 +64,7 @@ private val Rooms = listOf(
 )
 private val ClimateMuted = Color(0xFF51585D)
 private val ClimateBlue = Color(0xFF244C73)
-private val RoomDivider = Color(0xFFD8DBD8)
+private val RoomDivider = HomeColors.Divider
 private const val Drop = "M12 3C10 7 6 11 6 15a6 6 0 0 0 12 0c0-4-4-8-6-12Z"
 private const val Cloud = "M6 17A4 4 0 1 1 7 9a5 5 0 0 1 9 2h2a3 3 0 0 1 0 6Z"
 private const val Overcast = "M5 18a4 4 0 1 1 1-8 5 5 0 0 1 9 2h2a3 3 0 0 1 0 6Z M10 7a4 4 0 0 1 7-1h2a3 3 0 0 1 3 3"
@@ -125,9 +125,9 @@ private fun RoomLane(
         horizontalArrangement = Arrangement.spacedBy(if (showApertureColumn) 5.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoomPictogram(id, 30.dp, framed = false)
-        Text(name + if (expanded) " −" else " +", Modifier.weight(if (showApertureColumn) 1.18f else 1.15f),
-            style = MaterialTheme.typography.titleSmall)
+        RoomPictogram(id, 24.dp, framed = false)
+        Text(name, Modifier.weight(if (showApertureColumn) 1.05f else 1.1f),
+            style = MaterialTheme.typography.titleSmall, maxLines = 2)
         if (showApertureColumn) {
             Box(Modifier.width(21.dp), contentAlignment = Alignment.CenterEnd) {
                 if (aperture != null) {
@@ -136,7 +136,7 @@ private fun RoomLane(
             }
         }
         val currentTemperature = model.current && temperature?.fresh == true
-        Row(Modifier.weight(if (showApertureColumn) 1.22f else 1.38f), horizontalArrangement = Arrangement.spacedBy(3.dp),
+        Row(Modifier.weight(if (showApertureColumn) 1.3f else 1.4f), horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically) {
             RoomThermometer(temperature?.value?.takeIf { currentTemperature }
                 ?.let { roomTemperatureFill(id, it, outside, month) })
@@ -146,17 +146,17 @@ private fun RoomLane(
                 unit = "\u00b0C", modifier = Modifier.weight(1f),
             )
         }
-        Row(Modifier.weight(if (showApertureColumn) 0.78f else 0.76f), horizontalArrangement = Arrangement.End,
+        Row(Modifier.weight(if (showApertureColumn) 0.8f else 0.78f), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically) {
             val percent = humidity?.value?.roundToInt()
             HumidityDrop(percent, 21.dp)
             ClimateReading(
-                percent?.let { "$it%" },
+                percent?.toString(),
                 "Humidity", model.current && humidity?.fresh == true,
-                humidity?.observedAt?.let { age(it, model.now) },
+                humidity?.observedAt?.let { age(it, model.now) }, unit = "%",
             )
         }
-        Box(Modifier.width(50.dp).heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.width(46.dp).heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
             if (lighting?.controllable == true) {
                 val on = lighting.on
                 LightSwitch(
@@ -167,6 +167,7 @@ private fun RoomLane(
                 }
             }
         }
+        ExpandChevron(expanded)
     }
 }
 
@@ -197,20 +198,14 @@ private fun ClimateReading(
         fresh -> "$label $measured"
         else -> "$label $measured, last known"
     }
-    val text = buildAnnotatedString {
-        append(value ?: "\u2014")
-        if (unit != null && value != null) {
-            withStyle(SpanStyle(fontSize = 12.sp)) { append(unit) }
-        }
-    }
-    val alignment = if (unit == null) Alignment.End else Alignment.Start
-    val textAlignment = if (unit == null) TextAlign.End else TextAlign.Start
+    val large = unit != "%"
+    val alignment = if (large) Alignment.Start else Alignment.End
+    val textAlignment = if (large) TextAlign.Start else TextAlign.End
     Column(modifier.semantics(mergeDescendants = true) { contentDescription = description },
         horizontalAlignment = alignment) {
-        Text(text, style = if (unit == null) MaterialTheme.typography.bodyMedium
-            else MaterialTheme.typography.headlineMedium, textAlign = textAlignment,
+        ValueText(value, unit, if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
             color = if (fresh) MaterialTheme.colorScheme.onSurface else ClimateMuted,
-            fontWeight = if (fresh && unit == null) FontWeight.SemiBold else FontWeight.Normal)
+            fontWeight = if (fresh && !large) FontWeight.Medium else FontWeight.Normal)
         if (value != null && !fresh) {
             Text(ageLabel ?: "Stale", style = MaterialTheme.typography.labelSmall, color = ClimateMuted,
                 textAlign = textAlignment)
@@ -306,7 +301,7 @@ private fun WeatherStrip(weather: OutdoorWeather?, now: Long) {
         onClickLabel = "Open-Meteo weather source",
         onClick = { uri.openUri("https://open-meteo.com/") },
     )
-    Surface(modifier = attribution, shape = RoundedCornerShape(14.dp), color = Color(0xFFE9EDF0)) {
+    Surface(modifier = attribution, shape = CardShape, color = HomeColors.Weather) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,

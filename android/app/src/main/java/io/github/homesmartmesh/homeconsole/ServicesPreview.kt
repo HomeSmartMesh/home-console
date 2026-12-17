@@ -52,7 +52,7 @@ internal fun ServicesPreview(model: DashboardModel) {
         ServiceDetails(diagnostics, model.now, online, current)
         if (!fixture) {
             Text("Open on Silent", style = MaterialTheme.typography.titleMedium)
-            Surface(color = Color(0xFFFCFCF7), shape = RoundedCornerShape(16.dp)) {
+            Surface(color = HomeColors.Card, shape = CardShape, shadowElevation = 1.dp) {
                 Column {
                     Shortcuts.forEachIndexed { index, shortcut ->
                         if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))

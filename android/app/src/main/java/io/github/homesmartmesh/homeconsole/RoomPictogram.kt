@@ -39,11 +39,11 @@ internal fun RoomPictogram(room: String, size: Dp = 44.dp, framed: Boolean = tru
     }
     val footprint = Modifier.size(size)
     if (framed) {
-        val shade = Brush.linearGradient(listOf(Color(0xFFEDF0E8), Color(0xFFD8E1D6)))
-        ControlPictogram(path, Color(0xFF39564A),
+        val shade = Brush.linearGradient(listOf(HomeColors.Inset, HomeColors.Tint))
+        ControlPictogram(path, HomeColors.Accent,
             footprint.background(shade, RoundedCornerShape(size * (12f / 44f))).padding(size * (8f / 44f)))
     } else {
-        ControlPictogram(path, Color(0xFF263B49), footprint)
+        ControlPictogram(path, HomeColors.Ink, footprint)
     }
 }
 

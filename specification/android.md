@@ -25,3 +25,28 @@ The app requests Android 17's `ACCESS_LOCAL_NETWORK` runtime permission when the
 Keep the application ID stable after the first distributed build. Increase `versionCode` for updates and record the `versionName`, source commit, and compatible backend API version. Keep signing keys and credentials outside Git. Installation and updates must work without enabling developer options on the tablet or primary phone. [Android app signing](https://developer.android.com/studio/publish/app-signing)
 
 See the [Android platform and first rollout packet](../plans/2026-12/09/android-first-rollout/plan.md) for channel options, setup decisions, and device checks.
+
+## Visual style
+
+The app uses the Slate blue theme defined in `Style.kt`. Every screen draws from its colour tokens and shared components, so new screens should use them too:
+
+- **Theme colours.** The accent is slate blue (`#3A5878`) on a light grey-blue screen (`#F2F4F6`) with white cards. Material's default purple and the earlier greens are not used.
+- **Fixed-meaning colours.** These keep their meaning on every screen:
+  - Green dot: a fresh reading.
+  - Grey dot: a stale or unverified reading.
+  - Yellow: a light or relay that is on.
+  - Blue: humidity.
+  - Red: temperature.
+  - Other charts use the default chart colour.
+- **Layout.** Screen margins are 16 dp and the gap between cards is 8 dp. Cards have 12 dp padding, a 12 dp radius and a 1 dp shadow, with no border. Rooms or groups that contain several cards get a muted section title above them, not a framed header band.
+- **Rows.** Each row reads in this order:
+  1. A bare 24 dp icon.
+  2. The name, in sentence case.
+  3. The freshness dot, and its age when the reading is old.
+  4. The values, each followed by a smaller muted unit.
+  5. The switch, where there is one.
+  6. A chevron as the last element.
+- **Expanding.** The chevron is the only expand marker. It points down when the row is closed and turns to point up when it is open. Expanded content sits in a tinted inset (`#EEF2F6`) inside the same card.
+- **Switches.** There is one switch, `HomeSwitch`. A switch the user can change has a raised knob with a shadow. A read-only switch, for example a relay without control or a feed that is unavailable, has a flat, pale knob that still shows on or off. It has no lock icon and no dashes.
+- **Sliders.** Sliders keep a visible thumb marker so that it is clear they can be adjusted.
+- **Segmented buttons.** These show no check mark.
