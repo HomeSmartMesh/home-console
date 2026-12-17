@@ -27,17 +27,24 @@ internal data class RadiatorHealth(
     val thermal: String?,
     val readback: JSONObject?,
     val motor: JSONObject? = null,
+    /** The valve's last reported mode: true in Auto, false in direct control, null until reported. */
+    val auto: Boolean? = null,
+    val canRestore: Boolean = false,
+    /** Why the warning was raised: "rising" (a fast jump) or "sustained" (hot for 45 minutes). */
+    val alertKind: String? = null,
 ) {
     val attention: Boolean
-        get() = alert == "active" || alert == "evidence_stale" ||
+        get() = alert == "active" || auto == false ||
             action in setOf("unverified", "override_lost") || retryAfterWarm
+
+    val busy: Boolean get() = action in setOf("working", "restoring")
 
     /** A verified close whose radiator stayed warm may need another full stroke. */
     val retryAfterWarm: Boolean
         get() = action == "verified" && thermal == "still_warm"
 
     val canStartClose: Boolean
-        get() = canClose && (action !in setOf("working", "verified") || retryAfterWarm)
+        get() = canClose && !busy && (action != "verified" || retryAfterWarm)
 
     companion object {
         fun parse(json: JSONObject): RadiatorHealth {
@@ -45,11 +52,14 @@ internal data class RadiatorHealth(
             val action = json.optJSONObject("action")
             return RadiatorHealth(
                 json.getString("roomId"), json.optBoolean("canClose"), alert?.optString("status"),
-                if (alert?.optString("status") in setOf("active", "evidence_stale"))
-                    alert?.optJSONObject("evidence") ?: json.optJSONObject("evidence")
+                if (alert?.optString("status") == "active")
+                    alert.optJSONObject("evidence") ?: json.optJSONObject("evidence")
                 else json.optJSONObject("evidence"),
                 action?.optString("status"), json.optString("thermal"), action?.optJSONObject("readback"),
                 action?.optJSONObject("motor"),
+                if (json.isNull("auto")) null else json.optBoolean("auto"),
+                json.optBoolean("canRestore"),
+                alert?.optString("kind")?.takeIf { it.isNotEmpty() },
             )
         }
     }
@@ -59,6 +69,7 @@ internal data class RadiatorHealth(
 internal fun RadiatorHealthActions(initial: RadiatorHealth, name: String, model: DashboardModel, live: Boolean) {
     var status by remember(initial.roomId) { mutableStateOf(initial) }
     var confirmation by remember(initial.roomId) { mutableStateOf(false) }
+    var restoreConfirmation by remember(initial.roomId) { mutableStateOf(false) }
     var pending by remember(initial.roomId) { mutableStateOf(false) }
     var outcome by remember(initial.roomId) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -72,13 +83,18 @@ internal fun RadiatorHealthActions(initial: RadiatorHealth, name: String, model:
             } catch (_: JSONException) {
                 status = status.copy(canClose = false)
             }
-            delay(if (status.action == "working") 1_000 else 5_000)
+            delay(if (status.busy) 1_000 else 5_000)
         }
     }
 
-    if (status.alert in setOf("active", "evidence_stale")) {
+    if (status.alert == "active") {
         Text("Unexpected radiator heat", color = MaterialTheme.colorScheme.error)
-        if (status.alert == "evidence_stale") Text("Latest evidence is incomplete. Showing the last recorded warning.")
+        when (status.alertKind) {
+            "rising" -> Text("The radiator heated up fast while its valve asked for no heat, with no command " +
+                "or change at the valve for 90 minutes.", style = MaterialTheme.typography.bodySmall)
+            "sustained" -> Text("The radiator stayed hot for 45 minutes while its valve asked for no heat.",
+                style = MaterialTheme.typography.bodySmall)
+        }
         status.evidence?.let { reading ->
             listOf(
                 Triple("Radiator", "radiatorC", "°C"), Triple("Room", "ambientC", "°C"),
@@ -108,6 +124,7 @@ internal fun RadiatorHealthActions(initial: RadiatorHealth, name: String, model:
     }
 
     val result = when {
+        status.action == "restoring" -> "Restoring Auto and reading the mode back…"
         pending || status.action == "working" -> "Opening the valve fully, then closing it and checking the motor…"
         outcome == "connection_error" -> "Could not read the close result. Check status before trying again."
         outcome == "busy" -> "Another heating operation is in progress."
@@ -125,8 +142,17 @@ internal fun RadiatorHealthActions(initial: RadiatorHealth, name: String, model:
         status.action == "unverified" -> "Closed position and override are unverified."
         status.action == "failed" && status.motor?.optBoolean("leftOpen") == true ->
             "The valve was opened but the close could not be sent. Try again now."
-        status.action == "failed" -> "The close request could not be sent."
+        status.action == "failed" -> "The request could not be sent."
+        status.action == "restored" -> "Auto restored: the valve regulates again. Its own temperature can read " +
+            "wrong for up to 30 minutes after the change."
+        status.action == "restore_rejected" -> "The valve stayed in direct control. Try again, or remove and " +
+            "refit one battery to restore Auto."
+        status.action == "restore_unverified" -> "Auto was sent, but the valve did not read its mode back."
         else -> null
+    }
+    if (status.auto == false) {
+        Text("Valve not in Auto: it does not regulate or protect against frost until Auto is restored.",
+            color = MaterialTheme.colorScheme.error)
     }
     result?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     when (status.thermal) {
@@ -138,6 +164,40 @@ internal fun RadiatorHealthActions(initial: RadiatorHealth, name: String, model:
         enabled = live && status.canStartClose && !pending,
         onClick = { confirmation = true },
     ) { Text(if (status.retryAfterWarm) "Force valve closed again" else "Force valve closed") }
+    if (status.auto == false || status.action == "restoring") {
+        TextButton(
+            enabled = live && status.canRestore && !pending,
+            onClick = { restoreConfirmation = true },
+        ) { Text("Restore Auto") }
+    }
+
+    if (restoreConfirmation) {
+        AlertDialog(
+            onDismissRequest = { restoreConfirmation = false },
+            title = { Text("Restore Auto") },
+            text = { Text("Return $name to automatic regulation? It will heat again toward its target.") },
+            dismissButton = { TextButton(onClick = { restoreConfirmation = false }) { Text("Cancel") } },
+            confirmButton = {
+                TextButton(enabled = live && status.canRestore, onClick = {
+                    restoreConfirmation = false
+                    pending = true
+                    outcome = null
+                    scope.launch {
+                        try {
+                            outcome = model.valveRecoveryAction(initial.roomId, "restore_auto")
+                            model.valveRecovery(initial.roomId).radiatorHealth?.let { status = it }
+                        } catch (_: IOException) {
+                            outcome = "connection_error"
+                        } catch (_: JSONException) {
+                            outcome = "connection_error"
+                        } finally {
+                            pending = false
+                        }
+                    }
+                }) { Text("Restore Auto") }
+            },
+        )
+    }
 
     if (confirmation) {
         AlertDialog(
@@ -145,7 +205,7 @@ internal fun RadiatorHealthActions(initial: RadiatorHealth, name: String, model:
             title = { Text("Force valve closed") },
             text = { Text("Close $name using direct valve control? The valve first opens fully for about " +
                 "15 seconds so the motor runs its whole stroke, then closes. Normal heating stays off until " +
-                "someone restores Auto. A restart can clear the override.") },
+                "someone restores Auto.") },
             dismissButton = { TextButton(onClick = { confirmation = false }) { Text("Cancel") } },
             confirmButton = {
                 TextButton(enabled = live && status.canClose, onClick = {

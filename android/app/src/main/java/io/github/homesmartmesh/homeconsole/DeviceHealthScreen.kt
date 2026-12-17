@@ -93,7 +93,8 @@ internal data class DeviceHealthEntry(
         else -> "Router"
     }
     val label: String get() {
-        if (radiatorHealth?.alert in setOf("active", "evidence_stale")) return "Unexpected radiator heat"
+        if (radiatorHealth?.alert == "active") return "Unexpected radiator heat"
+        if (radiatorHealth?.auto == false) return "Valve not in Auto"
         if (radiatorHealth?.attention == true) return "Valve override needs attention"
         return registrationLabel
     }
@@ -329,11 +330,11 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
                         "join_needed" -> Text("Check the installed sensor and join it through Zigbee2MQTT.")
                         "overdue" -> Text("Check power and radio reachability.")
                         "field_stale" -> Text("${device.fields.filter { it.stale }.joinToString { it.label }} stopped updating. " +
-                            "Check reporting, power and radio reachability.")
+                            "Reconfigure reporting to set up its reports again. If nothing follows, check power and radio reachability.")
                         else -> Unit
                     }
                     val configureRun = snapshot.configure?.takeIf { it.deviceId == device.id }
-                    if (live && (device.status == "reporting_stopped" || configureRun != null)) {
+                    if (live && (device.status in setOf("reporting_stopped", "field_stale") || configureRun != null)) {
                         ConfigureSection(device, configureRun, snapshot.configure, model)
                     }
                     val run = snapshot.interview?.takeIf { it.deviceId == device.id }
@@ -449,9 +450,9 @@ private fun ConfigureSection(
         run != null -> {
             val ended = run.finishedAt?.let { " · ${age(it, model.now)}" }.orEmpty()
             val (message, failed) = when (run.status) {
-                "awaiting_report" -> "Bridge accepted. Waiting for the first report." to false
+                "awaiting_report" -> "Bridge accepted. Waiting for ${stopped.ifEmpty { "the first report" }}." to false
                 "reporting_restored" -> "Reporting restored." to false
-                "no_report" -> "Bridge accepted, but no report arrived within 15 minutes." to true
+                "no_report" -> "Bridge accepted, but the stalled fields did not report again." to true
                 "timed_out" -> "No answer from Zigbee2MQTT within a minute." to true
                 "failed" -> "Reconfiguration failed${run.error?.let { ": $it" }.orEmpty()}" to true
                 else -> "Reconfiguration ${run.status.replace('_', ' ')}" to true
