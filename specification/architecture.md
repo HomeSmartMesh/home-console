@@ -8,7 +8,7 @@ The Android app and Astro Home Control use one shared automation API on Silent. 
 flowchart LR
     Android["Home Console Android"] --> Ingress["Silent LAN HTTPS ingress"]
     Web["Home Control browser"] --> Ingress
-    Ingress -->|"Web pages"| Astro["astro.service"]
+    Ingress -->|"Web pages"| Astro["home-web.service"]
     Ingress -->|"/api/home/v1/"| API["Shared Home Automation API"]
     API <--> DB[("SQLite state and command outcomes")]
     API <-->|"Commands and device feedback"| MQTT["Mosquitto"]
@@ -29,7 +29,7 @@ The read-only Android slices use `GET /api/home/v1/health` and `GET /api/home/v1
 | Area | Service or API owner | Client interface |
 | --- | --- | --- |
 | Home Console | Android app in Home Console | Shared Home Automation API for controls and health. Open other tools through their existing web links. |
-| Home Control | `astro.service`, Astro Home Control repo | Serves the browser UI. The browser calls the same HTTPS API as Android. |
+| Home Webapp | `home-web.service`, Astro Home Control repo | Serves the browser UI. The browser calls the same HTTPS API as Android. |
 | Heating and controlled outlets | Shared API in `home-api/` plus Mosquitto and Zigbee2MQTT in Home Automation | Shared state and commands. Existing `heat_cut.service` retains the window rule. Poster Light and the existing Sonos power outlets use their existing mappings when added. Sonos playback or volume would be a separate capability decision. |
 | Hue lighting | Existing `hue.service` in `py/hue/` in Home Automation | Future Hue capability in the shared API. The shared API calls a private Python service interface on Silent, then the adapter calls the Hue Bridge directly. |
 | Media Library and NFC tag assignments | Existing Media Library and Audio Context services | Existing web interface initially. Media and tag workflows stay with their owning services. |

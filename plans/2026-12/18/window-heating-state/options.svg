@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="1406" viewBox="0 0 840 1406" role="img" aria-labelledby="t d" font-family="system-ui, 'Segoe UI', sans-serif">
+<title id="t">Two options for showing an open window on the heating card</title>
+<desc id="d">Option A puts a window icon beside the heating status word. Option B adds a strip under the lane that names the window and offers Heat anyway.</desc>
+<rect width="840" height="1406" fill="#F2F4F6"/>
+<text x="32" y="40" font-size="20" fill="#1A2230" font-weight="650" text-anchor="start">Living room on the Heat tab with a window open</text>
+<text x="32" y="62" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">Same five situations in both options. Everything else on the card stays as it is today.</text>
+<rect x="32" y="80" width="360" height="52" rx="12" fill="#3A5878"/>
+<text x="48" y="102" font-size="16" fill="#fff" font-weight="650" text-anchor="start">Option A · In the status word</text>
+<text x="48" y="121" font-size="13" fill="#fff" font-weight="400" text-anchor="start">The card keeps its size. Act after opening it.</text>
+<rect x="448" y="80" width="360" height="52" rx="12" fill="#3A5878"/>
+<text x="464" y="102" font-size="16" fill="#fff" font-weight="650" text-anchor="start">Option B · A strip under the lane</text>
+<text x="464" y="121" font-size="13" fill="#fff" font-weight="400" text-anchor="start">Says which window. Act in one tap.</text>
+<text x="32" y="164" font-size="15" fill="#1A2230" font-weight="650" text-anchor="start">1 · All windows closed, heating</text>
+<rect x="32" y="179.5" width="360" height="98" rx="12" fill="#D5DBE2"/>
+<rect x="32" y="178" width="360" height="98" rx="12" fill="#fff"/>
+<rect x="448" y="179.5" width="360" height="98" rx="12" fill="#D5DBE2"/>
+<rect x="448" y="178" width="360" height="98" rx="12" fill="#fff"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(44 190) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="74" y="207" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<text x="44" y="256" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M176 188V268 M294 188V268" stroke="#DEE3E9"/>
+<path d="M4 3H20V21H4Z M12 3V21 M4 12H20" transform="translate(188 187) scale(0.7083333333333334)" fill="none" stroke="#56606D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="211" y="201" font-size="13" fill="#9A4F25" font-weight="600" text-anchor="start">On</text>
+<text x="186" y="224" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="231" cy="220" r="4" fill="#30BE52"/>
+<text x="186" y="242" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="194" cy="259" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<circle cx="194" cy="259" r="7" fill="none" stroke="#9A4F25" stroke-width="2.4" pathLength="100" stroke-dasharray="30 100" transform="rotate(-90 194 259)"/>
+<text x="208" y="264" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">30%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(300 216)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(300 216)" fill="#246A9B"/>
+<text x="326" y="235" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M370 224l6 6l6 -6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(460 190) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="490" y="207" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<path d="M4 3H20V21H4Z M12 3V21 M4 12H20" transform="translate(566 193) scale(0.7083333333333334)" fill="none" stroke="#56606D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="460" y="256" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M592 188V268 M710 188V268" stroke="#DEE3E9"/>
+<text x="602" y="201" font-size="13" fill="#9A4F25" font-weight="600" text-anchor="start">On</text>
+<text x="602" y="224" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="647" cy="220" r="4" fill="#30BE52"/>
+<text x="602" y="242" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="610" cy="259" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<circle cx="610" cy="259" r="7" fill="none" stroke="#9A4F25" stroke-width="2.4" pathLength="100" stroke-dasharray="30 100" transform="rotate(-90 610 259)"/>
+<text x="624" y="264" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">30%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(716 216)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(716 216)" fill="#246A9B"/>
+<text x="742" y="235" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M786 224l6 6l6 -6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="32" y="314" font-size="15" fill="#1A2230" font-weight="650" text-anchor="start">2 · Window open, heating paused</text>
+<rect x="32" y="329.5" width="360" height="98" rx="12" fill="#D5DBE2"/>
+<rect x="32" y="328" width="360" height="98" rx="12" fill="#fff"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(44 340) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="74" y="357" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<text x="44" y="406" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M176 338V418 M294 338V418" stroke="#DEE3E9"/>
+<rect x="182" y="334" width="86" height="24" rx="12" fill="#F9EBDD"/>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(188 337) scale(0.7083333333333334)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="211" y="351" font-size="13" fill="#90501F" font-weight="600" text-anchor="start">Paused</text>
+<text x="186" y="374" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="231" cy="370" r="4" fill="#30BE52"/>
+<text x="186" y="392" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="194" cy="409" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<text x="208" y="414" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">0%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(300 366)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(300 366)" fill="#246A9B"/>
+<text x="326" y="385" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M370 374l6 6l6 -6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="448" y="329.5" width="360" height="152" rx="12" fill="#D5DBE2"/>
+<rect x="448" y="328" width="360" height="152" rx="12" fill="#fff"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(460 340) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="490" y="357" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(566 343) scale(0.7083333333333334)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="460" y="406" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M592 338V418 M710 338V418" stroke="#DEE3E9"/>
+<text x="602" y="351" font-size="13" fill="#90501F" font-weight="600" text-anchor="start">Paused</text>
+<text x="602" y="374" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="647" cy="370" r="4" fill="#30BE52"/>
+<text x="602" y="392" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="610" cy="409" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<text x="624" y="414" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">0%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(716 366)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(716 366)" fill="#246A9B"/>
+<text x="742" y="385" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M786 374l6 6l6 -6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="456" y="426" width="344" height="46" rx="10" fill="#F9EBDD"/>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(466 439) scale(0.8333333333333334)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="494" y="446" font-size="13" fill="#90501F" font-weight="650" text-anchor="start">Balcony window right</text>
+<text x="494" y="463" font-size="12" fill="#90501F" font-weight="400" text-anchor="start">Open for 4 min</text>
+<rect x="694" y="431" width="100" height="36" rx="10" fill="#fff" stroke="#A3AFBD"/>
+<text x="744.0" y="454" font-size="13" fill="#3A5878" font-weight="600" text-anchor="middle">Heat anyway</text>
+<text x="32" y="518" font-size="15" fill="#1A2230" font-weight="650" text-anchor="start">3 · You chose “Heat anyway”</text>
+<rect x="32" y="533.5" width="360" height="98" rx="12" fill="#D5DBE2"/>
+<rect x="32" y="532" width="360" height="98" rx="12" fill="#fff"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(44 544) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="74" y="561" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<text x="44" y="610" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M176 542V622 M294 542V622" stroke="#DEE3E9"/>
+<rect x="182" y="538" width="86" height="24" rx="12" fill="#F9EBDD"/>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(188 541) scale(0.7083333333333334)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="211" y="555" font-size="13" fill="#9A4F25" font-weight="600" text-anchor="start">On</text>
+<text x="186" y="578" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="231" cy="574" r="4" fill="#30BE52"/>
+<text x="186" y="596" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="194" cy="613" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<circle cx="194" cy="613" r="7" fill="none" stroke="#9A4F25" stroke-width="2.4" pathLength="100" stroke-dasharray="30 100" transform="rotate(-90 194 613)"/>
+<text x="208" y="618" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">30%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(300 570)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(300 570)" fill="#246A9B"/>
+<text x="326" y="589" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M370 578l6 6l6 -6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="448" y="533.5" width="360" height="152" rx="12" fill="#D5DBE2"/>
+<rect x="448" y="532" width="360" height="152" rx="12" fill="#fff"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(460 544) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="490" y="561" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(566 547) scale(0.7083333333333334)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="460" y="610" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M592 542V622 M710 542V622" stroke="#DEE3E9"/>
+<text x="602" y="555" font-size="13" fill="#9A4F25" font-weight="600" text-anchor="start">On</text>
+<text x="602" y="578" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="647" cy="574" r="4" fill="#30BE52"/>
+<text x="602" y="596" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="610" cy="613" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<circle cx="610" cy="613" r="7" fill="none" stroke="#9A4F25" stroke-width="2.4" pathLength="100" stroke-dasharray="30 100" transform="rotate(-90 610 613)"/>
+<text x="624" y="618" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">30%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(716 570)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(716 570)" fill="#246A9B"/>
+<text x="742" y="589" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M786 578l6 6l6 -6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="456" y="630" width="344" height="46" rx="10" fill="#F9EBDD"/>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(466 643) scale(0.8333333333333334)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="494" y="650" font-size="13" fill="#90501F" font-weight="650" text-anchor="start">Heating anyway</text>
+<text x="494" y="667" font-size="12" fill="#90501F" font-weight="400" text-anchor="start">Window open for 12 min</text>
+<rect x="694" y="635" width="100" height="36" rx="10" fill="#fff" stroke="#A3AFBD"/>
+<text x="744.0" y="658" font-size="13" fill="#3A5878" font-weight="600" text-anchor="middle">Pause</text>
+<text x="32" y="722" font-size="15" fill="#1A2230" font-weight="650" text-anchor="start">4 · A window sensor stopped reporting. Heating carries on</text>
+<rect x="32" y="737.5" width="360" height="98" rx="12" fill="#D5DBE2"/>
+<rect x="32" y="736" width="360" height="98" rx="12" fill="#fff"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(44 748) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="74" y="765" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<text x="44" y="814" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M176 746V826 M294 746V826" stroke="#DEE3E9"/>
+<path d="M4 3H20V21H4Z M9 8a3 3 0 1 1 4 3Q12 12 12 14 M12 17H12.1" transform="translate(188 745) scale(0.7083333333333334)" fill="none" stroke="#56606D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="211" y="759" font-size="13" fill="#9A4F25" font-weight="600" text-anchor="start">On</text>
+<text x="186" y="782" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="231" cy="778" r="4" fill="#30BE52"/>
+<text x="186" y="800" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="194" cy="817" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<circle cx="194" cy="817" r="7" fill="none" stroke="#9A4F25" stroke-width="2.4" pathLength="100" stroke-dasharray="30 100" transform="rotate(-90 194 817)"/>
+<text x="208" y="822" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">30%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(300 774)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(300 774)" fill="#246A9B"/>
+<text x="326" y="793" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M370 782l6 6l6 -6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="448" y="737.5" width="360" height="152" rx="12" fill="#D5DBE2"/>
+<rect x="448" y="736" width="360" height="152" rx="12" fill="#fff"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(460 748) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="490" y="765" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<path d="M4 3H20V21H4Z M9 8a3 3 0 1 1 4 3Q12 12 12 14 M12 17H12.1" transform="translate(566 751) scale(0.7083333333333334)" fill="none" stroke="#56606D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="460" y="814" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M592 746V826 M710 746V826" stroke="#DEE3E9"/>
+<text x="602" y="759" font-size="13" fill="#9A4F25" font-weight="600" text-anchor="start">On</text>
+<text x="602" y="782" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="647" cy="778" r="4" fill="#30BE52"/>
+<text x="602" y="800" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="610" cy="817" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<circle cx="610" cy="817" r="7" fill="none" stroke="#9A4F25" stroke-width="2.4" pathLength="100" stroke-dasharray="30 100" transform="rotate(-90 610 817)"/>
+<text x="624" y="822" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">30%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(716 774)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(716 774)" fill="#246A9B"/>
+<text x="742" y="793" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M786 782l6 6l6 -6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="456" y="834" width="344" height="46" rx="10" fill="#EEF2F6"/>
+<path d="M4 3H20V21H4Z M9 8a3 3 0 1 1 4 3Q12 12 12 14 M12 17H12.1" transform="translate(466 847) scale(0.8333333333333334)" fill="none" stroke="#56606D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="494" y="854" font-size="13" fill="#56606D" font-weight="650" text-anchor="start">Balcony window left</text>
+<text x="494" y="871" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">No report for 5 h, window state unknown</text>
+<text x="32" y="926" font-size="15" fill="#1A2230" font-weight="650" text-anchor="start">5 · Window open, card expanded</text>
+<rect x="32" y="941.5" width="360" height="352" rx="12" fill="#D5DBE2"/>
+<rect x="32" y="940" width="360" height="352" rx="12" fill="#fff"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(44 952) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="74" y="969" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<text x="44" y="1018" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M176 950V1030 M294 950V1030" stroke="#DEE3E9"/>
+<rect x="182" y="946" width="86" height="24" rx="12" fill="#F9EBDD"/>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(188 949) scale(0.7083333333333334)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="211" y="963" font-size="13" fill="#90501F" font-weight="600" text-anchor="start">Paused</text>
+<text x="186" y="986" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="231" cy="982" r="4" fill="#30BE52"/>
+<text x="186" y="1004" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="194" cy="1021" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<text x="208" y="1026" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">0%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(300 978)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(300 978)" fill="#246A9B"/>
+<text x="326" y="997" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M370 991l6 -6l6 6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="44" y="1038" width="336" height="242" rx="10" fill="#EEF2F6"/>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(56 1054) scale(0.9166666666666666)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="86" y="1063" font-size="14" fill="#1A2230" font-weight="600" text-anchor="start">Balcony window right</text>
+<text x="86" y="1081" font-size="12" fill="#90501F" font-weight="600" text-anchor="start">Open for 4 min</text>
+<rect x="268" y="1050" width="100" height="36" rx="10" fill="#fff" stroke="#A3AFBD"/>
+<text x="318.0" y="1073" font-size="13" fill="#3A5878" font-weight="600" text-anchor="middle">Heat anyway</text>
+<path d="M4 3H20V21H4Z M12 3V21 M4 12H20" transform="translate(56 1100) scale(0.9166666666666666)" fill="none" stroke="#56606D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="86" y="1116" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">Balcony door, balcony window left closed</text>
+<path d="M56 1138H368" stroke="#DEE3E9"/>
+<text x="56" y="1166" font-size="15" fill="#1A2230" font-weight="600" text-anchor="start">Set target</text>
+<rect x="56" y="1178" width="60" height="48" rx="12" fill="#fff" stroke="#A3AFBD"/>
+<text x="86" y="1210" font-size="24" fill="#245EAA" font-weight="400" text-anchor="middle">−</text>
+<rect x="308" y="1178" width="60" height="48" rx="12" fill="#fff" stroke="#A3AFBD"/>
+<text x="338" y="1210" font-size="24" fill="#A23E39" font-weight="400" text-anchor="middle">+</text>
+<text x="212" y="1212" font-size="28" fill="#85484F" text-anchor="middle">21<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M60 1246H364" stroke="#DEE3E9" stroke-width="8" stroke-linecap="round"/><path d="M60 1246H281" stroke="#85484F" stroke-width="8" stroke-linecap="round"/><circle cx="281" cy="1246" r="9" fill="#85484F"/>
+<rect x="448" y="941.5" width="360" height="434" rx="12" fill="#D5DBE2"/>
+<rect x="448" y="940" width="360" height="434" rx="12" fill="#fff"/>
+<path d="M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z" transform="translate(460 952) scale(1.0)" fill="none" stroke="#1A2230" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="490" y="969" font-size="13" fill="#1A2230" font-weight="650" text-anchor="start">Living room</text>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(566 955) scale(0.7083333333333334)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="460" y="1018" font-size="28" fill="#1A2230">20.4<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M592 950V1030 M710 950V1030" stroke="#DEE3E9"/>
+<text x="602" y="963" font-size="13" fill="#90501F" font-weight="600" text-anchor="start">Paused</text>
+<text x="602" y="986" font-size="12" fill="#56606D" font-weight="400" text-anchor="start">Target</text>
+<circle cx="647" cy="982" r="4" fill="#30BE52"/>
+<text x="602" y="1004" font-size="16" fill="#56606D">21.0<tspan font-size="12"> °C</tspan></text>
+<circle cx="610" cy="1021" r="7" fill="none" stroke="#CBD2DA" stroke-width="2.4"/>
+<text x="624" y="1026" font-size="13" fill="#56606D" font-weight="400" text-anchor="start">0%</text>
+<path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" transform="translate(716 978)" fill="none" stroke="#246A9B" stroke-width="1.8"/><path d="M6 15a6 6 0 0 0 12 0Z" transform="translate(716 978)" fill="#246A9B"/>
+<text x="742" y="997" font-size="20" fill="#1A2230">52<tspan font-size="12" fill="#56606D"> %</tspan></text>
+<path d="M786 991l6 -6l6 6" fill="none" stroke="#56606D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="456" y="1038" width="344" height="46" rx="10" fill="#F9EBDD"/>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(466 1051) scale(0.8333333333333334)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="494" y="1058" font-size="13" fill="#90501F" font-weight="650" text-anchor="start">Balcony window right</text>
+<text x="494" y="1075" font-size="12" fill="#90501F" font-weight="400" text-anchor="start">Open for 4 min</text>
+<rect x="694" y="1043" width="100" height="36" rx="10" fill="#fff" stroke="#A3AFBD"/>
+<text x="744.0" y="1066" font-size="13" fill="#3A5878" font-weight="600" text-anchor="middle">Heat anyway</text>
+<rect x="460" y="1094" width="336" height="268" rx="10" fill="#EEF2F6"/>
+<rect x="472" y="1106" width="100" height="104" rx="10" fill="#fff"/>
+<path d="M4 3H20V21H4Z M12 3V21 M4 12H20" transform="translate(510 1114) scale(1.0)" fill="none" stroke="#56606D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="522" y="1156" font-size="12" fill="#1A2230" font-weight="400" text-anchor="middle">Balcony</text>
+<text x="522" y="1171" font-size="12" fill="#1A2230" font-weight="400" text-anchor="middle">door</text>
+<text x="522" y="1194" font-size="13" fill="#56606D" font-weight="650" text-anchor="middle">Closed</text>
+<rect x="578" y="1106" width="100" height="104" rx="10" fill="#fff"/>
+<path d="M4 3H20V21H4Z M12 3V21 M4 12H20" transform="translate(616 1114) scale(1.0)" fill="none" stroke="#56606D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="628" y="1156" font-size="12" fill="#1A2230" font-weight="400" text-anchor="middle">Balcony</text>
+<text x="628" y="1171" font-size="12" fill="#1A2230" font-weight="400" text-anchor="middle">window left</text>
+<text x="628" y="1194" font-size="13" fill="#56606D" font-weight="650" text-anchor="middle">Closed</text>
+<rect x="684" y="1106" width="100" height="104" rx="10" fill="#F9EBDD"/>
+<path d="M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11" transform="translate(722 1114) scale(1.0)" fill="none" stroke="#90501F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="734" y="1156" font-size="12" fill="#1A2230" font-weight="400" text-anchor="middle">Balcony</text>
+<text x="734" y="1171" font-size="12" fill="#1A2230" font-weight="400" text-anchor="middle">window right</text>
+<text x="734" y="1194" font-size="13" fill="#90501F" font-weight="650" text-anchor="middle">Open</text>
+<text x="472" y="1248" font-size="15" fill="#1A2230" font-weight="600" text-anchor="start">Set target</text>
+<rect x="472" y="1260" width="60" height="48" rx="12" fill="#fff" stroke="#A3AFBD"/>
+<text x="502" y="1292" font-size="24" fill="#245EAA" font-weight="400" text-anchor="middle">−</text>
+<rect x="724" y="1260" width="60" height="48" rx="12" fill="#fff" stroke="#A3AFBD"/>
+<text x="754" y="1292" font-size="24" fill="#A23E39" font-weight="400" text-anchor="middle">+</text>
+<text x="628" y="1294" font-size="28" fill="#85484F" text-anchor="middle">21<tspan font-size="15" fill="#56606D"> °C</tspan></text>
+<path d="M476 1328H780" stroke="#DEE3E9" stroke-width="8" stroke-linecap="round"/><path d="M476 1328H697" stroke="#85484F" stroke-width="8" stroke-linecap="round"/><circle cx="697" cy="1328" r="9" fill="#85484F"/>
+</svg>
