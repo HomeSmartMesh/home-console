@@ -403,6 +403,18 @@ internal class HomeApi(url: String) {
         request(network, "device-health/configure", JSONObject().put("id", deviceId))
     }
 
+    suspend fun startJoin(network: Network?, routerId: String, deviceId: String?) {
+        request(network, "device-health/join", JSONObject().put("router", routerId).apply {
+            deviceId?.let { put("id", it) }
+        })
+    }
+
+    suspend fun closeJoin(network: Network?) {
+        request(network, "device-health/join/close", JSONObject())
+    }
+
+    suspend fun warnings(network: Network?): HomeWarnings = HomeWarnings.parse(request(network, "warnings"))
+
     suspend fun deviceHealth(network: Network?): DeviceHealthSnapshot {
         val result = request(network, "device-health")
         return DeviceHealthSnapshot(result.getString("bridge"), result.epochOrNull("parentMapAt"),
@@ -432,11 +444,9 @@ internal class HomeApi(url: String) {
                     )
                 },
                 item.optJSONObject("radiatorHealth")?.let(RadiatorHealth::parse),
-                transitionAt = item.optJSONObject("contactTransition")?.epochOrNull("at"),
-                transitionClosed = item.optJSONObject("contactTransition")?.optBoolean("closed"),
-                lastInterviewAt = item.epochOrNull("lastInterviewAt"),
+                type = item.textOrNull("type"),
             )
-        })
+        }, result.optJSONObject("join")?.let(JoinState::parse))
     }
 
     suspend fun batteries(network: Network?): BatterySnapshot {

@@ -27,6 +27,8 @@ internal data class DeviceHealthSnapshot(
     val interview: InterviewRun?,
     val configure: ConfigureRun?,
     val devices: List<DeviceHealthEntry>,
+    /** Null when the backend cannot open joining. */
+    val join: JoinState? = null,
 )
 
 /** The latest reporting reconfiguration tracked by Silent. Only one runs at a time. */
@@ -71,13 +73,10 @@ internal data class DeviceHealthEntry(
     val linkQuality: Int? = null,
     val fields: List<HealthField> = emptyList(),
     val radiatorHealth: RadiatorHealth? = null,
-    /** The last real open or close report. A check-in repeats the state without showing a change. */
-    val transitionAt: Long? = null,
-    val transitionClosed: Boolean? = null,
-    val lastInterviewAt: Long? = null,
+    val type: String? = null,
 ) {
     val anyLate: Boolean get() = fields.any { it.late }
-    val attention: Boolean get() = radiatorHealth?.attention == true || status in setOf("join_needed", "interview_incomplete", "overdue", "field_stale", "reporting_stopped", "contact_test_needed")
+    val attention: Boolean get() = radiatorHealth?.attention == true || status in setOf("join_needed", "interview_incomplete", "overdue", "field_stale", "reporting_stopped")
     /** Null when the backend has no comparison, true when fewer clusters than a working peer of the same model. */
     val clustersMissing: Boolean? get() {
         val count = clusterCount ?: return null
@@ -112,7 +111,6 @@ internal data class DeviceHealthEntry(
         "field_stale" -> "Field not updating"
         "reporting_stopped" -> "Reporting stopped"
         "contact_observed" -> "Contact report seen"
-        "contact_test_needed" -> "Contact test needed"
         "registered", "contact_unverified" -> "Registered"
         "disabled" -> "Disabled"
         else -> "Unknown"
@@ -204,7 +202,7 @@ private val LqiLow = Color(0xFFB3261E)
 private val LqiFair = Color(0xFFA15C00)
 
 private enum class HealthTab(val label: String) {
-    Attention("Needs attention"), All("All devices")
+    Attention("Attention"), All("All devices"), Warnings("Warnings")
 }
 
 @Composable
@@ -220,6 +218,10 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
                 icon = {},
             ) { Text(item.label, maxLines = 1) }
         }
+    }
+    if (tab == HealthTab.Warnings) {
+        WarningsList(model.warnings, model.warningsUnavailable, model.now)
+        return
     }
     val snapshot = model.deviceHealth
     if (snapshot == null) {
@@ -246,6 +248,24 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
         scanning -> Text("Scanning the Zigbee mesh. This can take up to two minutes.")
         model.parentScanError || snapshot.parentScan == "failed" -> Text("Could not run the parent scan.")
         snapshot.parentScan == "timed_out" -> Text("The parent scan timed out.")
+    }
+    val join = snapshot.join
+    if (live && join != null) {
+        var joining by rememberSaveable { mutableStateOf(false) }
+        val session = join.session
+        if (join.open == true && session?.active != true) {
+            // Opened elsewhere, or before the Home API restarted.
+            Text("Zigbee joining is open" + (join.endsAt?.let { " for ${(it - model.now).coerceAtLeast(0)} s" } ?: "") + ".",
+                color = MaterialTheme.colorScheme.error)
+            if (model.joinError) Text("Silent could not change joining.", color = MaterialTheme.colorScheme.error)
+            OutlinedButton(onClick = model::closeJoin, enabled = !model.joinBusy) { Text("Close joining") }
+        } else if (session?.active == true && session.expectedId != null) {
+            Text("Joining is open for ${displayName(session.expectedName ?: session.expectedId)}.")
+        } else if (joining || (session != null && session.expectedId == null && join.active)) {
+            HomeCard { Column(Modifier.fillMaxWidth().padding(CardPadding)) { JoinSection(null, snapshot, model) } }
+        } else {
+            OutlinedButton(onClick = { joining = true }) { Text("Join a device") }
+        }
     }
     val devices = if (tab == HealthTab.Attention && live) {
         snapshot.devices.filter { it.attention }
@@ -313,14 +333,6 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
                             RadiatorHealthActions(it, device.name, model, live)
                         }
                         if (device.fields.isNotEmpty()) FieldsSection(device, live, model.now)
-                        if (device.transitionAt != null || device.lastInterviewAt != null) {
-                            DetailSection("Contact", buildList {
-                                add("Last open or close" to (device.transitionAt?.let {
-                                    "${if (device.transitionClosed == true) "Closed" else "Opened"} · ${age(it, model.now)}"
-                                } ?: "None seen"))
-                                device.lastInterviewAt?.let { add("Interviewed" to age(it, model.now)) }
-                            }, highlight = if (device.status == "contact_test_needed") "Last open or close" else null)
-                        }
                         DetailSection("Radio", buildList {
                             add("Link quality" to (device.linkQuality?.let { "LQI $it" } ?: "Unknown") +
                                 (device.lastSeen?.let { " · ${age(it, model.now)}" } ?: ""))
@@ -344,13 +356,15 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
                         DetailSection("Device", listOfNotNull(device.model?.let { "Model" to it }, "IEEE" to device.id))
                     }
                     if (live) when (device.status) {
-                        "join_needed" -> Text("Check the installed sensor and join it through Zigbee2MQTT.")
-                        "overdue" -> Text("Check power and radio reachability.")
-                        "contact_test_needed" -> Text("No open or close since the last interview. Check-ins only repeat " +
-                            "the state. Open and close it once; if nothing arrives, check the magnet position.")
+                        "join_needed" -> Text("This device is not on the Zigbee network. Join it again.")
+                        "overdue" -> Text("Check power and radio reachability first. If it stays silent, join it again.")
                         "field_stale" -> Text("${device.fields.filter { it.stale }.joinToString { it.label }} stopped updating. " +
                             "Reconfigure reporting to set up its reports again. If nothing follows, check power and radio reachability.")
                         else -> Unit
+                    }
+                    if (live && (device.status == "join_needed" || device.status == "overdue" ||
+                            snapshot.join?.session?.expectedId == device.id)) {
+                        JoinSection(device, snapshot, model)
                     }
                     val configureRun = snapshot.configure?.takeIf { it.deviceId == device.id }
                     if (live && (device.status in setOf("reporting_stopped", "field_stale") || configureRun != null)) {

@@ -67,6 +67,14 @@ internal class DashboardModel : ViewModel() {
         private set
     var configureError by mutableStateOf<String?>(null)
         private set
+    var joinBusy by mutableStateOf(false)
+        private set
+    var joinError by mutableStateOf(false)
+        private set
+    var warnings by mutableStateOf<HomeWarnings?>(null)
+        private set
+    var warningsUnavailable by mutableStateOf(false)
+        private set
     var serviceDiagnostics by mutableStateOf<ServiceDiagnostics?>(null)
         private set
     var serviceDiagnosticsUnavailable by mutableStateOf(false)
@@ -148,13 +156,31 @@ internal class DashboardModel : ViewModel() {
             snapshotFlow {
                 (showingDeviceHealth && current) to
                     (deviceHealth?.parentScan == "running" || deviceHealth?.interview?.active == true ||
-                        deviceHealth?.configure?.active == true)
+                        deviceHealth?.configure?.active == true || deviceHealth?.join?.active == true)
             }
                 .collectLatest { (visible, scanning) ->
                 if (!visible) return@collectLatest
                 while (true) {
                     refreshDeviceHealth(network)
                     delay(if (scanning) 3_000 else 30_000)
+                }
+            }
+        }
+        launch {
+            snapshotFlow { showingDeviceHealth && current }.collectLatest { visible ->
+                if (!visible) return@collectLatest
+                while (true) {
+                    val result = try {
+                        api.warnings(network)
+                    } catch (_: IOException) {
+                        null
+                    } catch (_: JSONException) {
+                        null
+                    }
+                    currentCoroutineContext().ensureActive()
+                    warningsUnavailable = result?.available != true
+                    if (result != null && (result.available || warnings == null)) warnings = result
+                    delay(60_000)
                 }
             }
         }
@@ -197,6 +223,32 @@ internal class DashboardModel : ViewModel() {
                 parentScanError = true
             } finally {
                 parentScanStarting = false
+            }
+        }
+    }
+
+    fun startJoin(routerId: String, deviceId: String?) = changeJoin { api.startJoin(it, routerId, deviceId) }
+
+    fun closeJoin() = changeJoin { api.closeJoin(it) }
+
+    private fun changeJoin(request: suspend (Network?) -> Unit) {
+        if (joinBusy || !current) return
+        val network = activeNetwork
+        joinBusy = true
+        joinError = false
+        viewModelScope.launch {
+            try {
+                request(network)
+            } catch (_: IOException) {
+                joinError = true
+            } catch (_: JSONException) {
+                joinError = true
+            } finally {
+                try {
+                    refreshDeviceHealth(network)
+                } finally {
+                    joinBusy = false
+                }
             }
         }
     }
