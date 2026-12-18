@@ -391,11 +391,8 @@ private fun RoomCard(
                             style = MaterialTheme.typography.labelMedium)
                     }
                     if (contacts.isNotEmpty()) {
-                        AperturePictogram(room.name, when {
-                            !model.current -> ApertureStatus.Unknown
-                            contacts.any { it.closed.value == false } -> ApertureStatus.Open
-                            else -> apertureStatus(contacts)
-                        }, 18.dp)
+                        AperturePictogram(room.name,
+                            if (model.current) apertureStatus(contacts) else ApertureStatus.Unknown, 18.dp)
                     }
                 }
                 Column {

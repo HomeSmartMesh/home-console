@@ -124,11 +124,7 @@ internal fun WindowTiles(contacts: List<WindowContact>) {
     Row(Modifier.fillMaxWidth().padding(top = 2.dp).height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         contacts.zip(contactLabels(contacts)).forEach { (contact, label) ->
-            val status = when {
-                contact.closed.value == false -> ApertureStatus.Open
-                contact.silent || contact.closed.value == null -> ApertureStatus.Unknown
-                else -> ApertureStatus.Closed
-            }
+            val status = contact.status
             val open = status == ApertureStatus.Open
             Row(
                 Modifier.weight(1f).fillMaxHeight()

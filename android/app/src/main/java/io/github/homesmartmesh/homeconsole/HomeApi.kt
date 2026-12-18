@@ -137,14 +137,25 @@ internal enum class ApertureStatus { Open, Closed, Unknown }
 
 internal data class WindowContact(
     val name: String, val closed: Reading<Boolean>, val openedAt: Long? = null, val silent: Boolean = false,
-)
+) {
+    /**
+     * Contacts report a change at once and otherwise about hourly, so the last state holds until the sensor has been
+     * silent too long. An open window stays open until a report says otherwise.
+     */
+    val status: ApertureStatus
+        get() = when {
+            closed.value == false -> ApertureStatus.Open
+            silent || closed.value == null -> ApertureStatus.Unknown
+            else -> ApertureStatus.Closed
+        }
+}
 
 internal fun apertureStatus(contacts: List<WindowContact>): ApertureStatus {
-    val states = contacts.map { it.closed.value.takeIf { _ -> it.closed.fresh } }
+    val states = contacts.map { it.status }
     return when {
-        false in states -> ApertureStatus.Open
-        states.isNotEmpty() && states.all { it == true } -> ApertureStatus.Closed
-        else -> ApertureStatus.Unknown
+        ApertureStatus.Open in states -> ApertureStatus.Open
+        states.isEmpty() || ApertureStatus.Unknown in states -> ApertureStatus.Unknown
+        else -> ApertureStatus.Closed
     }
 }
 

@@ -67,6 +67,15 @@ class WindowHeatingTest {
     }
 
     @Test
+    fun theLastReportHoldsUntilTheSensorIsSilent() {
+        val notHeardSinceRestart = closed.copy(closed = closed.closed.copy(fresh = false))
+        assertEquals(ApertureStatus.Closed, apertureStatus(listOf(notHeardSinceRestart)))
+        assertEquals(ApertureStatus.Unknown, apertureStatus(listOf(closed, notHeardSinceRestart.copy(silent = true))))
+        assertEquals(ApertureStatus.Open, apertureStatus(listOf(contact("a b", false, silent = true), closed.copy(silent = true))))
+        assertEquals(ApertureStatus.Unknown, apertureStatus(emptyList()))
+    }
+
+    @Test
     fun durations() {
         assertEquals("less than a minute", openDuration(59))
         assertEquals("1 h", openDuration(3_600))
