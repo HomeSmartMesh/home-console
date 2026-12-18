@@ -7,26 +7,15 @@ import org.junit.Test
 
 class FreshnessTest {
     @Test
-    fun heatingDotsDistinguishRetainedReadingsFromExpiredAndOfflineReadings() {
-        val reading = Reading(value = 47.0, fresh = true, observedAt = 50, source = "device")
-        assertEquals(HeatingStatusTone.Fresh, heatingStatusTone(reading, 79, true))
-        assertEquals(HeatingStatusTone.Neutral, heatingStatusTone(reading.copy(fresh = false), 79, true))
-        assertEquals(HeatingStatusTone.Recent, heatingStatusTone(reading, 80, true))
-        assertEquals(HeatingStatusTone.Neutral, heatingStatusTone(reading, 3_650, true))
-        assertEquals(HeatingStatusTone.Neutral, heatingStatusTone(reading, 79, false))
-        assertEquals(HeatingStatusTone.Old, heatingStatusTone(reading, 86_450, false))
-        assertEquals(HeatingStatusTone.Neutral, heatingStatusTone(Reading<Double>(null), 79, false))
-    }
-
-    @Test
-    fun heatingActivityRequiresKnownDemandAndHonorsOff() {
-        val demand = Reading(value = 47.0, fresh = true, observedAt = 50)
-        val mode = Reading(value = "auto", fresh = true, observedAt = 50)
-        assertEquals(HeatingActivity.On, heatingActivity(demand, mode, 79, true))
-        assertEquals(HeatingActivity.Off, heatingActivity(demand.copy(value = 0.0), mode, 79, true))
-        assertEquals(HeatingActivity.Off, heatingActivity(demand, mode.copy(value = "off"), 79, true))
-        assertEquals(HeatingActivity.Unknown, heatingActivity(demand.copy(value = null), mode, 79, true))
-        assertEquals(HeatingActivity.Unknown, heatingActivity(demand, mode, 3_650, true))
+    fun radiatorIsHotOnlyWithCurrentReadingsWellAboveTheRoom() {
+        val room = Reading(20.0, fresh = true, observedAt = 50)
+        val metal = Reading(25.0, fresh = true, observedAt = 50)
+        assertTrue(radiatorIsHot(metal, room, true))
+        assertFalse(radiatorIsHot(metal.copy(value = 24.9), room, true))
+        assertFalse(radiatorIsHot(metal, room, false))
+        assertFalse(radiatorIsHot(metal.copy(fresh = false), room, true))
+        assertFalse(radiatorIsHot(metal, room.copy(fresh = false), true))
+        assertFalse(radiatorIsHot(metal.copy(value = null), room, true))
     }
 
     @Test

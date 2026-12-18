@@ -104,10 +104,18 @@ There is one switch, `HomeSwitch`, used for every on/off item: room lights, ligh
 - The active track is the item's colour: yellow for light brightness, red for the heating target. The inactive track is `Divider`.
 - A short readout such as "Off" or "42%" sits at the end of the slider.
 
+## Heating lanes
+
+- The top row holds the room pictogram, name, freshness dot and age of the target report, window icon, a 16 dp humidity drop with its value, and the chevron.
+- Below it are three columns: room temperature, target with its direction icon, and the radiator metal temperature above the valve opening. A room without a metal sensor labels the third column "Valve".
+- The window icon lines up with the radiator icon, and the humidity with the metal temperature. A room without a window sensor keeps the empty icon slot.
+- The metal temperature is grey, and turns `#9A4F25` from 5 °C above the room temperature. An old reading stays grey and shows its age in place of the unit.
+
 ## Windows on the Heating tab
 
-- The window icon sits beside the heating word (On, Off, Paused). It is amber when a window is open and shows "?" when the state is unknown.
-- A strip under the lane appears only when something needs attention (`WindowStrip`). Amber names the open window, how long it has been open and whether the valve has closed, with one button: **Heat anyway** or **Pause**. Grey reports a sensor that stopped reporting and has no button.
+- The window icon sits before the humidity in the lane's top row. It is amber when a window is open and shows "?" when the state is unknown.
+- The collapsed lane shows no window message. A paused room shows "Paused" in place of the valve percentage.
+- A strip under the window tiles in the expanded details appears only when something needs attention (`WindowStrip`). Amber names the open window, how long it has been open and whether the valve has closed, with one button: **Heat anyway** or **Pause**. A white strip reports a sensor that stopped reporting and has no button.
 - **Heat anyway** is a temporary override of the window pause. It ends when every window of the room has closed.
 - A paused room shows the target it will resume at. The target controls stay usable, under the title "Target once resumed".
 - The expanded card lists each window in one low tile (`WindowTiles`), below the slider and presets. The icon and colour carry the state. The first word is dropped when all names in the room share it.

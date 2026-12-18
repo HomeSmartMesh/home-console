@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -102,6 +103,9 @@ private val Muted = HomeColors.Muted
 /** "Target near room temperature": a meaning colour, not the theme accent. */
 private val Green = Color(0xFF176349)
 private val OnlineDot = HomeColors.Fresh
+private val RadiatorHot = Color(0xFF9A4F25)
+private val LaneGap = 9.dp
+private val LaneEnd = 6.dp
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<DashboardModel>()
@@ -351,12 +355,9 @@ private fun RoomCard(
     val comparison by remember(measured, displayedTarget, model) {
         derivedStateOf { compareTemperatures(displayedTarget, measured, model.now, model.current) }
     }
-    val heating by remember(room.valveDemand, room.mode, model) {
-        derivedStateOf { heatingActivity(room.valveDemand, room.mode, model.now, model.current) }
-    }
     HomeCard(modifier.revealOnExpand(expanded)) {
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+        Column(
+            Modifier.fillMaxWidth()
                 .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                 .clickable(
                     role = Role.Button,
@@ -364,68 +365,78 @@ private fun RoomCard(
                     onClick = onToggle,
                 )
                 .padding(start = CardPadding, end = 6.dp, top = 10.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1.08f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RoomPictogram(room.id, 24.dp, framed = false)
-                    Text(room.name, style = MaterialTheme.typography.titleSmall,
-                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-                ValueText(measured.value?.let(::degreesNumber), "°C", MaterialTheme.typography.headlineMedium)
-            }
-            VerticalDivider(Modifier.fillMaxHeight(), color = HomeColors.Divider)
-            Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.heightIn(min = 18.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (heating != HeatingActivity.Unknown) {
-                        val label = when {
-                            room.paused -> "Paused"
-                            heating == HeatingActivity.On -> "On"
-                            else -> "Off"
+            BoxWithConstraints {
+                // Fixed here so the window icon and humidity above line up with the radiator icon and value.
+                val valveColumn = (maxWidth - LaneEnd - LaneGap * 4 - 2.dp) * 0.4f
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RoomPictogram(room.id, 24.dp, framed = false)
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(room.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TargetFreshness(displayedTarget, model)
                         }
-                        Text(label, Modifier.semantics { contentDescription = "Heating $label" },
-                            color = if (heating == HeatingActivity.On) Color(0xFF9A4F25) else Muted,
-                            style = MaterialTheme.typography.labelMedium)
+                        Row(Modifier.width(valveColumn + LaneEnd), horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            // The slot stays empty without a contact, so humidity lines up in every room.
+                            Box(Modifier.size(20.dp)) {
+                                if (contacts.isNotEmpty()) {
+                                    AperturePictogram(room.name,
+                                        if (model.current) apertureStatus(contacts) else ApertureStatus.Unknown, 20.dp)
+                                }
+                            }
+                            val percent = room.humidity.value?.roundToInt()
+                            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                HumidityDrop(percent, 16.dp)
+                                ValueText(percent?.toString(), "%", MaterialTheme.typography.bodyLarge)
+                            }
+                            ExpandChevron(expanded)
+                        }
                     }
-                    if (contacts.isNotEmpty()) {
-                        AperturePictogram(room.name,
-                            if (model.current) apertureStatus(contacts) else ApertureStatus.Unknown, 18.dp)
-                    }
-                }
-                Column {
-                    TargetStatus(displayedTarget, model)
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        ValueText(displayedTarget.value?.let(::degreesNumber), "°C",
-                            MaterialTheme.typography.bodyLarge, Modifier.weight(1f, fill = false), color = Muted)
-                        comparison?.let { TemperatureDirectionIcon(it.direction) }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    ValveDemandIcon(room.valveDemand.value)
-                    room.valveDemand.value?.let { value ->
-                        Text("${value.roundToInt()}%", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(end = LaneEnd),
+                        horizontalArrangement = Arrangement.spacedBy(LaneGap)) {
+                        Column(Modifier.weight(1.1f)) {
+                            LaneLabel("Room")
+                            ValueText(measured.value?.let(::degreesNumber), "°C", MaterialTheme.typography.headlineMedium)
+                        }
+                        VerticalDivider(Modifier.fillMaxHeight(), color = HomeColors.Divider)
+                        Column(Modifier.weight(0.95f)) {
+                            LaneLabel("Target")
+                            Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                                ValueText(displayedTarget.value?.let(::degreesNumber), "°C",
+                                    MaterialTheme.typography.bodyLarge, Modifier.weight(1f, fill = false), color = Muted)
+                                comparison?.let { TemperatureDirectionIcon(it.direction) }
+                            }
+                        }
+                        VerticalDivider(Modifier.fillMaxHeight(), color = HomeColors.Divider)
+                        Column(Modifier.width(valveColumn), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val radiator = room.radiator
+                            if (radiator == null) LaneLabel("Valve") else RadiatorReading(radiator, measured, model)
+                            Row(Modifier.heightIn(min = 24.dp), horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                ValveDemandIcon(room.valveDemand.value)
+                                if (room.paused) {
+                                    Text("Paused", Modifier.semantics { contentDescription = "Heating paused" },
+                                        color = HomeColors.Warning, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                } else {
+                                    room.valveDemand.value?.let { value ->
+                                        Text("${value.roundToInt()}%", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-            VerticalDivider(Modifier.fillMaxHeight(), color = HomeColors.Divider)
-            val percent = room.humidity.value?.roundToInt()
-            Row(Modifier.weight(0.8f), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically) {
-                HumidityDrop(percent)
-                ValueText(percent?.toString(), "%", MaterialTheme.typography.titleLarge)
-            }
-            ExpandChevron(expanded)
         }
-        notice?.let { WindowStrip(it, room, model) }
         if (expanded) {
             ExpandedInset(Modifier.padding(start = CardPadding, end = CardPadding, bottom = CardPadding), spacing = 7.dp) {
                 RoomHeatingControls(room, model, onDiagnostics = { showDiagnostics = true })
                 WindowTiles(contacts)
+                notice?.let { WindowStrip(it, room, model) }
             }
         }
     }
@@ -438,6 +449,7 @@ private fun RoomCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ValveRecoveryActions(room.id, room.name, model)
                     ReadingRow("Room temperature", room.temperature, model, ::degrees)
+                    room.radiator?.let { ReadingRow("Radiator metal", it, model, ::degrees) }
                     ReadingRow("Target", displayedTarget, model, ::degrees)
                     ReadingRow("Humidity", room.humidity, model) { "${it.roundToInt()}%" }
                     ReadingRow("Valve demand", room.valveDemand, model) { "${it.roundToInt()}%" }
@@ -628,9 +640,34 @@ private fun <T> ReadingRow(
 }
 
 @Composable
-private fun TargetStatus(target: Reading<Double>, model: DashboardModel) {
-    val tone by remember(target, model) {
-        derivedStateOf { heatingStatusTone(target, model.now, model.current) }
+private fun LaneLabel(text: String) {
+    Text(text, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+}
+
+/** The temperature measured on the radiator's metal. An old reading shows its age in place of the unit. */
+@Composable
+private fun RadiatorReading(radiator: Reading<Double>, room: Reading<Double>, model: DashboardModel) {
+    val hot = radiatorIsHot(radiator, room, model.current)
+    val color = if (hot) RadiatorHot else Muted
+    val old = radiator.value != null && radiator.observedAt != null && !(model.current && radiator.fresh)
+    Row(Modifier.heightIn(min = 24.dp).semantics(mergeDescendants = true) {
+        contentDescription = if (hot) "Radiator hot" else "Radiator"
+    }, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        ControlPictogram(RadiatorIcon, color, Modifier.size(20.dp))
+        ValueText(radiator.value?.let(::degreesNumber), if (old) null else "°C", MaterialTheme.typography.bodyLarge,
+            Modifier.weight(1f, fill = false), color = color, fontWeight = if (hot) FontWeight.Medium else null)
+        if (old) {
+            Text(age(radiator.observedAt, model.now).removeSuffix(" ago"), color = Muted,
+                style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
+
+/** Freshness of the target report, placed after the room name as on Lights. */
+@Composable
+private fun TargetFreshness(target: Reading<Double>, model: DashboardModel) {
+    val fresh by remember(target, model) {
+        derivedStateOf { isFreshReading(target, model.now, model.current) }
     }
     val elapsed by remember(target, model) {
         derivedStateOf {
@@ -639,18 +676,8 @@ private fun TargetStatus(target: Reading<Double>, model: DashboardModel) {
                 ?.let { age(it, now).removeSuffix(" ago") }
         }
     }
-    val (color, description) = when (tone) {
-        HeatingStatusTone.Fresh -> Color(0xFF30BE52) to "Fresh"
-        HeatingStatusTone.Recent -> Color(0xFF176247) to "Recent"
-        HeatingStatusTone.Neutral -> Color(0xFF767D72) to "Unavailable or last known"
-        HeatingStatusTone.Old -> Color(0xFF151915) to "At least one day old"
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Target", color = Muted, style = MaterialTheme.typography.labelSmall)
-        Box(Modifier.size(8.dp).background(color, CircleShape)
-            .semantics { contentDescription = "Target status, $description" })
-        elapsed?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelSmall) }
-    }
+    FreshDot(fresh, if (fresh) "Target report fresh" else "Target report not fresh")
+    elapsed?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
 }
 
 @Composable

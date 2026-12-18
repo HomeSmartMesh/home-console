@@ -56,6 +56,8 @@ internal data class HeatingRoom(
     val paused: Boolean = false,
     /** The target a paused valve returns to. A paused Eurotronic valve reports 5 °C as its target. */
     val resumeTarget: Double? = null,
+    /** Temperature of the radiator metal. Null in a room without that sensor. */
+    val radiator: Reading<Double>? = null,
 ) {
     /** The target to show and edit. */
     val shownTarget: Reading<Double>
@@ -572,6 +574,7 @@ private fun JSONObject.room() = HeatingRoom(
     valve = optString("valve", "eurotronic"),
     paused = optBoolean("paused"),
     resumeTarget = if (isNull("resumeTargetC")) null else optDouble("resumeTargetC").takeIf { it.isFinite() },
+    radiator = optJSONObject("radiatorC")?.let { reading("radiatorC") { getDouble("value") } },
 )
 
 private fun <T> JSONObject.reading(field: String, value: JSONObject.() -> T): Reading<T> {

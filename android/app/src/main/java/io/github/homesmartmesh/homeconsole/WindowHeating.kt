@@ -27,7 +27,7 @@ private const val SETTLING_SECONDS = 60L
 
 internal enum class WindowAction { HeatAnyway, Pause }
 
-/** What the strip under a room's lane says. Without [warning] it only reports a silent sensor. */
+/** What the strip under the window tiles in a room's expanded details says. Without [warning] it only reports a silent sensor. */
 internal data class WindowNotice(
     val title: String, val detail: String, val action: WindowAction? = null, val warning: Boolean = true,
 )
@@ -86,10 +86,10 @@ internal fun contactLabels(contacts: List<WindowContact>): List<String> {
 internal fun WindowStrip(notice: WindowNotice, room: HeatingRoom, model: DashboardModel) {
     val color = if (notice.warning) HomeColors.Warning else HomeColors.Muted
     Row(
-        Modifier.padding(start = CardPadding, end = CardPadding, bottom = 10.dp).fillMaxWidth()
-            .background(if (notice.warning) HomeColors.WarningTint else HomeColors.Inset, InsetShape)
-            .padding(start = 10.dp, end = 8.dp, top = if (notice.action == null) 8.dp else 2.dp,
-                bottom = if (notice.action == null) 8.dp else 2.dp),
+        Modifier.fillMaxWidth()
+            .background(if (notice.warning) HomeColors.WarningTint else HomeColors.Card, InsetShape)
+            .padding(start = 10.dp, end = 8.dp, top = if (notice.action == null) 8.dp else 5.dp,
+                bottom = if (notice.action == null) 8.dp else 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {

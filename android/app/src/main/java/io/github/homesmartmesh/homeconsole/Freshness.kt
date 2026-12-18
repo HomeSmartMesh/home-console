@@ -22,26 +22,12 @@ internal fun age(observedAt: Long?, now: Long): String {
 
 internal data class HeatingFreshness(val label: String, val green: Boolean, val lastKnown: Boolean = false)
 
-internal enum class HeatingStatusTone { Fresh, Recent, Neutral, Old }
+/** How far the radiator metal must be above the room before it counts as hot. */
+private const val RADIATOR_HOT_C = 5.0
 
-internal fun heatingStatusTone(reading: Reading<*>, now: Long, current: Boolean): HeatingStatusTone = when {
-    isFreshReading(reading, now, current) -> HeatingStatusTone.Fresh
-    reading.observedAt?.let { now - it >= 86_400 } == true -> HeatingStatusTone.Old
-    current && reading.fresh && reading.value != null &&
-        reading.observedAt?.let { now - it in 0 until 3_600 } == true -> HeatingStatusTone.Recent
-    else -> HeatingStatusTone.Neutral
-}
-
-internal enum class HeatingActivity { On, Off, Unknown }
-
-internal fun heatingActivity(demand: Reading<Double>, mode: Reading<String>, now: Long, current: Boolean): HeatingActivity {
-    if (!current) return HeatingActivity.Unknown
-    if (mode.fresh && mode.value == "off") return HeatingActivity.Off
-    if (!demand.fresh || demand.observedAt?.let { now - it in 0 until 3_600 } != true) {
-        return HeatingActivity.Unknown
-    }
-    val value = demand.value ?: return HeatingActivity.Unknown
-    return if (value > 0) HeatingActivity.On else HeatingActivity.Off
+internal fun radiatorIsHot(radiator: Reading<Double>, room: Reading<Double>, current: Boolean): Boolean {
+    if (!current || !radiator.fresh || !room.fresh) return false
+    return (radiator.value ?: return false) - (room.value ?: return false) >= RADIATOR_HOT_C
 }
 
 internal fun heatingFreshness(reading: Reading<*>, now: Long, current: Boolean): HeatingFreshness {
