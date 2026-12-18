@@ -207,14 +207,17 @@ private enum class HealthTab(val label: String) {
 
 @Composable
 internal fun DeviceHealthScreen(model: DashboardModel) {
-    var tab by rememberSaveable { mutableStateOf(HealthTab.Attention) }
+    var chosen by rememberSaveable { mutableStateOf(HealthTab.Attention) }
+    // Silent lists no sensor while window detection is turned off.
+    val tabs = HealthTab.entries.filter { it != HealthTab.Warnings || model.warnings?.sensors?.isNotEmpty() == true }
+    val tab = chosen.takeIf { it in tabs } ?: HealthTab.Attention
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        HealthTab.entries.forEachIndexed { index, item ->
+        tabs.forEachIndexed { index, item ->
             SegmentedButton(
                 selected = tab == item,
-                onClick = { tab = item },
-                shape = SegmentedButtonDefaults.itemShape(index, HealthTab.entries.size),
+                onClick = { chosen = item },
+                shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
                 icon = {},
             ) { Text(item.label, maxLines = 1) }
         }
