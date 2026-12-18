@@ -55,7 +55,7 @@ internal fun HeatingAway(model: DashboardModel, modifier: Modifier = Modifier) {
     val label = if (pending != null && pending.roomId == null) "Setting Away…" else "Away ${temperatureLabel(away.targetC)}"
     Button(
         onClick = { model.setHeating(null, away.targetC) },
-        enabled = model.current && away.writable && pending == null,
+        enabled = model.current && away.writable && pending == null && model.overridePending == null,
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244C73)),
         shape = CardShape,
@@ -74,8 +74,8 @@ internal fun RoomHeatingControls(room: HeatingRoom, model: DashboardModel, onDia
         return
     }
     val pending = model.heatingPending?.takeIf { it.roomId == room.id }
-    val enabled = model.current && (pending != null || (control.writable && model.heatingPending == null))
-    val base = pending?.targetC ?: room.target.value
+    val enabled = model.current && model.overridePending == null && (pending != null || (control.writable && model.heatingPending == null))
+    val base = pending?.targetC ?: room.shownTarget.value
     var draft by remember(room.id) { mutableStateOf<Float?>(null) }
     val displayed = draft?.toDouble() ?: base
     val accent = temperatureAccent(displayed ?: 19.0)
@@ -88,7 +88,7 @@ internal fun RoomHeatingControls(room: HeatingRoom, model: DashboardModel, onDia
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Set target", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(if (room.paused) "Target once resumed" else "Set target", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             if (pending != null) {
                 Text("Updating…", color = ControlText, style = MaterialTheme.typography.labelMedium)
             }

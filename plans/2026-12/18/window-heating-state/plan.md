@@ -1,6 +1,6 @@
 # Open windows on the Heat tab
 
-Opened 2026-12-18. Status: waiting for the owner to choose an option. Nothing is implemented.
+Opened 2026-12-18. The owner chose option B the same day, with the window tiles made lower and moved below the slider and presets. [Implementation and checks](implementation.md)
 
 ## Problem
 
@@ -10,7 +10,7 @@ Heat Cut pauses a room's valve while a window is open. The Heat tab shows only "
 
 ![Option A puts a window icon beside the heating status word. Option B adds a strip under the lane that names the window and offers Heat anyway.](options.svg)
 
-Recommended: B. It names the window, and the override is one tap away. It takes extra height only when something needs attention.
+Chosen: B. It names the window, and the override is one tap away. It takes extra height only when something needs attention.
 
 ## Rules for either option
 

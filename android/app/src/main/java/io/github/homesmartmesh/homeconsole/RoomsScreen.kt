@@ -47,6 +47,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -172,19 +173,19 @@ private fun RoomLane(
 }
 
 @Composable
-private fun AperturePictogram(room: String, status: ApertureStatus) {
+internal fun AperturePictogram(room: String, status: ApertureStatus, size: Dp = 21.dp, single: Boolean = false) {
     val path = when (status) {
         ApertureStatus.Open -> "M4 3H20V21H4Z M9 5L17 2V22L9 19Z M9 11H11"
         ApertureStatus.Closed -> "M4 3H20V21H4Z M12 3V21 M4 12H20"
         ApertureStatus.Unknown -> "M4 3H20V21H4Z M9 8a3 3 0 1 1 4 3Q12 12 12 14 M12 17H12.1"
     }
     val color = if (status == ApertureStatus.Open) Color(0xFF9A4F25) else ClimateMuted
-    val description = when (status) {
+    val description = if (single) "$room ${status.name.lowercase()}" else when (status) {
         ApertureStatus.Open -> "At least one $room window or door is open"
         ApertureStatus.Closed -> "All monitored $room windows and doors are closed"
         ApertureStatus.Unknown -> "$room window and door status unknown"
     }
-    ControlPictogram(path, color, Modifier.size(21.dp).semantics { contentDescription = description })
+    ControlPictogram(path, color, Modifier.size(size).semantics { contentDescription = description })
 }
 
 @Composable

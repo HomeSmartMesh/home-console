@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <application
         android:icon="@mipmap/ic_launcher"
-        android:label="Home Console"
+        android:label="Home App"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:networkSecurityConfig="@xml/network_security_config">
         <activity android:name=".MainActivity" android:exported="true">

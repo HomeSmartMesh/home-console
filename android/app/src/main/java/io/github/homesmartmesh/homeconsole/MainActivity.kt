@@ -344,7 +344,9 @@ private fun RoomCard(
 ) {
     val useThermostat = room.temperature.value == null && room.thermostat.value != null
     val measured = if (useThermostat) room.thermostat else room.temperature
-    val displayedTarget = room.effectiveTarget ?: room.target
+    val displayedTarget = room.shownTarget
+    val contacts = model.snapshot?.roomContacts?.get(room.id).orEmpty()
+    val notice = windowNotice(room, contacts, model.now)
     var showDiagnostics by rememberSaveable(room.id) { mutableStateOf(false) }
     val comparison by remember(measured, displayedTarget, model) {
         derivedStateOf { compareTemperatures(displayedTarget, measured, model.now, model.current) }
@@ -376,12 +378,24 @@ private fun RoomCard(
             }
             VerticalDivider(Modifier.fillMaxHeight(), color = HomeColors.Divider)
             Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.heightIn(min = 16.dp), contentAlignment = Alignment.CenterStart) {
+                Row(Modifier.heightIn(min = 18.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     if (heating != HeatingActivity.Unknown) {
-                        val label = if (heating == HeatingActivity.On) "On" else "Off"
+                        val label = when {
+                            room.paused -> "Paused"
+                            heating == HeatingActivity.On -> "On"
+                            else -> "Off"
+                        }
                         Text(label, Modifier.semantics { contentDescription = "Heating $label" },
                             color = if (heating == HeatingActivity.On) Color(0xFF9A4F25) else Muted,
                             style = MaterialTheme.typography.labelMedium)
+                    }
+                    if (contacts.isNotEmpty()) {
+                        AperturePictogram(room.name, when {
+                            !model.current -> ApertureStatus.Unknown
+                            contacts.any { it.closed.value == false } -> ApertureStatus.Open
+                            else -> apertureStatus(contacts)
+                        }, 18.dp)
                     }
                 }
                 Column {
@@ -410,9 +424,11 @@ private fun RoomCard(
             }
             ExpandChevron(expanded)
         }
+        notice?.let { WindowStrip(it, room, model) }
         if (expanded) {
             ExpandedInset(Modifier.padding(start = CardPadding, end = CardPadding, bottom = CardPadding), spacing = 7.dp) {
                 RoomHeatingControls(room, model, onDiagnostics = { showDiagnostics = true })
+                WindowTiles(contacts)
             }
         }
     }
@@ -432,7 +448,7 @@ private fun RoomCard(
                     ReadingRow("Valve mode", room.mode, model) {
                         when (it) {
                             "off" -> "Heating paused"
-                            "heat" -> "Boost"
+                            "heat" -> if (room.valve == "shelly") "Heating" else "Boost"
                             else -> it.replaceFirstChar(Char::uppercaseChar)
                         }
                     }

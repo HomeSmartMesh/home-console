@@ -44,7 +44,7 @@ These brand colours can change if the theme changes. Material's default purple a
 
 Charts other than humidity and temperature keep their default colours. For example, the socket power trend is `#386C78`.
 
-Warnings use amber `#90501F`, and errors use the Material error colour. They are only for states that need attention.
+Warnings use amber `Warning` `#90501F`, on `WarningTint` `#F9EBDD` where they need a surface, and errors use the Material error colour. They are only for states that need attention.
 
 ## Layout
 
@@ -104,6 +104,14 @@ There is one switch, `HomeSwitch`, used for every on/off item: room lights, ligh
 - The active track is the item's colour: yellow for light brightness, red for the heating target. The inactive track is `Divider`.
 - A short readout such as "Off" or "42%" sits at the end of the slider.
 
+## Windows on the Heating tab
+
+- The window icon sits beside the heating word (On, Off, Paused). It is amber when a window is open and shows "?" when the state is unknown.
+- A strip under the lane appears only when something needs attention (`WindowStrip`). Amber names the open window, how long it has been open and whether the valve has closed, with one button: **Heat anyway** or **Pause**. Grey reports a sensor that stopped reporting and has no button.
+- **Heat anyway** is a temporary override of the window pause. It ends when every window of the room has closed.
+- A paused room shows the target it will resume at. The target controls stay usable, under the title "Target once resumed".
+- The expanded card lists each window in one low tile (`WindowTiles`), below the slider and presets. The icon and colour carry the state. The first word is dropped when all names in the room share it.
+
 ## Charts
 
 - Charts sit on the `Inset` panel. They use `Divider` grid lines and `Muted` labels, with the lanes sharing a value gutter on the right.
@@ -121,7 +129,7 @@ There is one switch, `HomeSwitch`, used for every on/off item: room lights, ligh
 - Room pictograms, device icons and socket pictograms are line icons in `Ink`.
 - The balcony uses the plant pictogram.
 - The humidity drop keeps its fill level and size variants for low, medium and high humidity.
-- The window icon and the thermometer stay on Home.
+- The thermometer stays on Home. The window icon is shared by Home and Heating.
 - Health infers a device's type icon from the fields it reports: contact sensor, radiator valve, weather sensor, plug or switch.
 
 ## Accessibility

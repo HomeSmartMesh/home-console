@@ -27,6 +27,7 @@ Give the Android user one place to find the apps on Silent, perform frequent hom
 | HC-15 | Reveal expanded panels within the dashboard viewport. Scroll the minimum distance needed to show the full panel when it fits. When it is taller than the viewport, align the header with the top and leave the remaining content scrollable. |
 | HC-16 | Show Office Retro light as one brightness-only fixture with a master and an expandable curve. The two edge handles interpolate across the fixture. The midpoint activates on interaction and can be reset. Keep the full curve editable at every master level, and scale the output preview with the master. Drags beginning near a handle edit the curve while the surrounding page remains scrollable from elsewhere. Send changes on release, hide channel controls and indicate unavailable feedback. Physical power stays at the wall. |
 | HC-17 | Expand one Home room at a time to show live climate and applicable contact history over a rolling 24-hour timeline ending at Now. Show verified heating demand as a percentage on the same timeline. Hatch time with missing or expired demand evidence. Room light switches keep their own actions. |
+| HC-18 | Show on Heating when an open window pauses a room, which window it is and for how long. Offer **Heat anyway**, which overrides the pause until all the room's windows have closed, and **Pause** to end the override. Keep target changes available in every window state. A silent or failed window sensor never blocks heating. |
 
 ## Batteries
 

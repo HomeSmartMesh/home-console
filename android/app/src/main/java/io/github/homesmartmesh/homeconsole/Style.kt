@@ -70,6 +70,8 @@ internal object HomeColors {
     val LightOn = Color(0xFFFFD833)
     val Humidity = Color(0xFF246A9B)
     val Temperature = Color(0xFFA5343C)
+    val Warning = Color(0xFF90501F)
+    val WarningTint = Color(0xFFF9EBDD)
 }
 
 internal val ScreenMargin = 16.dp

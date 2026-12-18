@@ -39,6 +39,10 @@ internal class DashboardModel : ViewModel() {
         private set
     private var queuedHeating: HeatingEdit? = null
 
+    /** The room whose window override is being changed. */
+    var overridePending by mutableStateOf<String?>(null)
+        private set
+
     var showingSockets by mutableStateOf(false)
     var showingBatteries by mutableStateOf(false)
     var showingDeviceHealth by mutableStateOf(false)
@@ -384,8 +388,28 @@ internal class DashboardModel : ViewModel() {
 
     suspend fun valveRecoveryAction(roomId: String, action: String) = api.valveRecoveryAction(activeNetwork, roomId, action)
 
+    fun setHeatingOverride(room: HeatingRoom, heat: Boolean) {
+        if (!current || overridePending != null || heatingPending != null) return
+        val network = activeNetwork
+        overridePending = room.id
+        heatingFeedback = null
+        viewModelScope.launch {
+            try {
+                val confirmed = api.setHeatingOverride(network, room.id, heat).values.all { it == "confirmed" }
+                if (current && activeNetwork == network) refreshState(network)
+                if (!confirmed) heatingFeedback = "${room.name} valve has not confirmed yet"
+            } catch (_: IOException) {
+                heatingFeedback = "Silent could not confirm the heating change"
+            } catch (_: JSONException) {
+                heatingFeedback = "Silent could not confirm the heating change"
+            } finally {
+                overridePending = null
+            }
+        }
+    }
+
     fun setHeating(roomId: String?, targetC: Double) {
-        if (!current) return
+        if (!current || overridePending != null) return
         val requested = HeatingEdit(roomId, targetC)
         val pending = heatingPending
         if (pending != null) {

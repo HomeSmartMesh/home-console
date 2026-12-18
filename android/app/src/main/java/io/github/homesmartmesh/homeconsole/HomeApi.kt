@@ -51,7 +51,19 @@ internal data class HeatingRoom(
     val thermostat: Reading<Double>,
     val mode: Reading<String>,
     val control: HeatingRoomControl?,
-)
+    /** The make of valve. Mode "heat" is normal operation on a Shelly valve and boost on a Eurotronic one. */
+    val valve: String = "eurotronic",
+    val paused: Boolean = false,
+    /** The target a paused valve returns to. A paused Eurotronic valve reports 5 °C as its target. */
+    val resumeTarget: Double? = null,
+) {
+    /** The target to show and edit. */
+    val shownTarget: Reading<Double>
+        get() {
+            val reported = effectiveTarget ?: target
+            return if (paused && resumeTarget != null) reported.copy(value = resumeTarget) else reported
+        }
+}
 
 internal data class HeatingPreset(val name: String, val targetC: Double)
 
@@ -123,6 +135,19 @@ internal data class OutdoorWeather(
 
 internal enum class ApertureStatus { Open, Closed, Unknown }
 
+internal data class WindowContact(
+    val name: String, val closed: Reading<Boolean>, val openedAt: Long? = null, val silent: Boolean = false,
+)
+
+internal fun apertureStatus(contacts: List<WindowContact>): ApertureStatus {
+    val states = contacts.map { it.closed.value.takeIf { _ -> it.closed.fresh } }
+    return when {
+        false in states -> ApertureStatus.Open
+        states.isNotEmpty() && states.all { it == true } -> ApertureStatus.Closed
+        else -> ApertureStatus.Unknown
+    }
+}
+
 internal data class DashboardSnapshot(
     val rooms: List<HeatingRoom>,
     val outlets: List<DeviceLight>,
@@ -134,8 +159,10 @@ internal data class DashboardSnapshot(
     val socketMeters: List<SocketMeter>?,
     val roomClimate: Map<String, RoomClimate> = emptyMap(),
     val outdoorWeather: OutdoorWeather? = null,
-    val roomApertures: Map<String, ApertureStatus> = emptyMap(),
-)
+    val roomContacts: Map<String, List<WindowContact>> = emptyMap(),
+) {
+    val roomApertures: Map<String, ApertureStatus> = roomContacts.mapValues { apertureStatus(it.value) }
+}
 
 internal class HomeApi(url: String) {
     val origin = URI(url)
@@ -207,20 +234,15 @@ internal class HomeApi(url: String) {
                     )
                 }
             }.orEmpty(),
-            roomApertures = snapshot.optJSONArray("roomApertures")?.let { rooms ->
+            roomContacts = snapshot.optJSONArray("roomApertures")?.let { rooms ->
                 (0 until rooms.length()).associate { index ->
                     val room = rooms.getJSONObject(index)
                     val contacts = room.getJSONArray("contacts")
-                    val states = List(contacts.length()) {
-                        val closed = contacts.getJSONObject(it).reading("closed") { getBoolean("value") }
-                        closed.value.takeIf { closed.fresh }
+                    room.getString("id") to List(contacts.length()) {
+                        val contact = contacts.getJSONObject(it)
+                        WindowContact(contact.getString("name"), contact.reading("closed") { getBoolean("value") },
+                            contact.epochOrNull("openedAt"), contact.optBoolean("silent"))
                     }
-                    val status = when {
-                        false in states -> ApertureStatus.Open
-                        states.isNotEmpty() && states.all { it == true } -> ApertureStatus.Closed
-                        else -> ApertureStatus.Unknown
-                    }
-                    room.getString("id") to status
                 }
             }.orEmpty(),
             outdoorWeather = snapshot.optJSONObject("outdoorWeather")?.let { weather ->
@@ -325,6 +347,15 @@ internal class HomeApi(url: String) {
         } else {
             body.put("scope", "room").put("id", roomId).put("valueC", targetC)
         }
+        return heatingResults(network, body)
+    }
+
+    /** Heats the room although a window is open, or ends that override. Heat Cut keeps its own window state. */
+    suspend fun setHeatingOverride(network: Network?, roomId: String, heat: Boolean): Map<String, String> =
+        heatingResults(network, JSONObject().put("requestId", UUID.randomUUID().toString()).put("scope", "mode")
+            .put("id", roomId).put("action", if (heat) "resume" else "pause"))
+
+    private suspend fun heatingResults(network: Network?, body: JSONObject): Map<String, String> {
         val results = request(network, "heating/commands", body).getJSONArray("results")
         return (0 until results.length()).associate {
             val result = results.getJSONObject(it)
@@ -517,6 +548,9 @@ private fun JSONObject.room() = HeatingRoom(
                 HeatingPreset(preset.getString("name"), preset.getDouble("targetC"))
             }, control.optBoolean("writable"))
     },
+    valve = optString("valve", "eurotronic"),
+    paused = optBoolean("paused"),
+    resumeTarget = if (isNull("resumeTargetC")) null else optDouble("resumeTargetC").takeIf { it.isFinite() },
 )
 
 private fun <T> JSONObject.reading(field: String, value: JSONObject.() -> T): Reading<T> {
