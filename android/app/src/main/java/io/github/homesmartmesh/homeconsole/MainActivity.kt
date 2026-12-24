@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
             observation = lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     if (model.api.requiresLanPermission) {
-                        lanNetworks(getSystemService(ConnectivityManager::class.java)).collectLatest { network ->
+                        lanNetworks(getSystemService(ConnectivityManager::class.java), model.api.origin.host).collectLatest { network ->
                             if (network == null) model.waitForLan() else model.observeForeground(network)
                         }
                     } else {
@@ -276,7 +276,7 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean, modifier: Modi
     val recent = model.reachable == true && isRecent(model.checkedAt, model.now)
     val label = when {
         !allowed -> "Access needed"
-        model.needsLan -> "Connect to home Wi-Fi"
+        model.needsLan -> "Connect to home Wi-Fi or VPN"
         model.certificateError -> "Silent certificate error"
         recent -> "Silent online"
         model.reachable == false -> "Silent unavailable"

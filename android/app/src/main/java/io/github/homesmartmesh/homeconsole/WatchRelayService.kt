@@ -44,7 +44,7 @@ class WatchRelayService : WearableListenerService() {
     private suspend fun readOfficeLight(): String {
         val network = if (api.requiresLanPermission) {
             val manager = getSystemService(ConnectivityManager::class.java)
-            withTimeoutOrNull(1_000) { lanNetworks(manager).filterNotNull().first() }
+            withTimeoutOrNull(1_000) { lanNetworks(manager, api.origin.host).filterNotNull().first() }
         } else {
             null
         }

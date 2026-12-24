@@ -18,7 +18,7 @@ Proposed compatibility baseline for Home Console.
 
 Compact windows show one pane and navigation suited to the available space. Expanded windows can show a list of controls and the selected light or heating details side by side. Keep the current selection on rotation and resize. Use the same state and command interfaces in both layouts. [Compose adaptive layouts](https://developer.android.com/develop/adaptive-apps/guides/get-started-with-adaptive-apps)
 
-The heating screen checks Silent automatically, polls snapshots while visible, and refreshes on return. It performs no scheduled reads in the background. Server reachability and reading freshness are displayed separately. Configure the origin at build time.
+The heating screen checks Silent automatically, polls snapshots while visible, and refreshes on return. It performs no scheduled reads in the background. Server reachability and reading freshness are displayed separately. Configure the origin at build time. The app reaches Silent over home Wi-Fi, Ethernet, or a VPN that routes to it, which also covers mobile data. A VPN with that route is preferred over Wi-Fi because WireGuard does not let apps bypass it. Silent is never exposed to the internet.
 
 The app requests Android 17's `ACCESS_LOCAL_NETWORK` runtime permission when the user connects to Silent. On Android 13 the same HTTPS client needs the normal `INTERNET` permission. Show a distinct state for denied or revoked LAN access and allow the user to retry or open settings. The Android SDK version is independent of the shared API version. [Android 17 SDK](https://developer.android.com/about/versions/17/setup-sdk) · [Local network permission](https://developer.android.com/privacy-and-security/local-network-permission)
 

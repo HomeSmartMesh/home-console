@@ -26,7 +26,7 @@ Home history and the Wear OS proof of concept share the user's handset. Take the
 Build the single debug APK with the scoped Silent CA resource configuration above. Share that APK privately.
 On the phone, download it, open it from My Files, and grant the installer permission for that source if prompted.
 Samsung Auto Blocker may need to be temporarily switched off for the install. Restore the previous installation
-settings afterwards. Open Home Console on the home Wi-Fi. USB debugging and a system-wide CA install are unnecessary.
+settings afterwards. Open Home Console on the home Wi-Fi, or anywhere with the WireGuard VPN to the home network connected. USB debugging and a system-wide CA install are unnecessary.
 The app's minimum version is Android 13. For updates, use the same package name and signing key.
 
 The debug footer also has a Batteries preview with sample data. Attention first and By room show the same sample devices.

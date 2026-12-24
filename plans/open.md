@@ -2,6 +2,7 @@
 
 | Packet | Owner | Next action |
 | --- | --- | --- |
+| [Home App over VPN and mobile data](2026-12/24/vpn-access/plan.md) | Home Console | Confirm each connection: mobile data with WireGuard, and home Wi-Fi with and without it |
 | [Open windows on the Heat tab](2026-12/18/window-heating-state/plan.md) | Home Console and Home Automation | Try Heat anyway with a real open window, and check the Tab S7+ layout |
 | [Slate style unification](2026-12/17/slate-style/plan.md) | Home Console | Check font scale 1.3 and the Tab S7+ layouts |
 | [Live Home room history](2026-12/15/live-home-history/plan.md) | Home Console and Home Automation | Verify the physical contact transition against the rolling timeline |
