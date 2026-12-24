@@ -44,7 +44,7 @@ internal fun ServicesPreview(model: DashboardModel) {
         when {
             fixture -> Text("This test build uses a local fixture. Silent metrics are available in the LAN-connected build.")
             model.certificateError -> Text("Silent’s HTTPS certificate could not be verified.")
-            model.needsLan -> Text("Allow local network access to connect to Silent.")
+            model.needsLan -> Text("Connect to home Wi-Fi or VPN to reach Silent.")
             online == false -> Text("The phone could not reach Silent’s Home API.")
             model.serviceDiagnosticsUnavailable -> Text("Service diagnostics could not refresh. Try again after checking the Home API connection.")
             diagnostics?.observedAt == null && online == true -> Text("Collecting service metrics…")

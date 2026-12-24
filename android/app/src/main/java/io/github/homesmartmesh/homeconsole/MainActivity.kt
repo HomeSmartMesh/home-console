@@ -110,6 +110,8 @@ private val LaneEnd = 6.dp
 class MainActivity : ComponentActivity() {
     private val model by viewModels<DashboardModel>()
     private var allowed by mutableStateOf(false)
+    /** False once Android stops showing its own prompt, so only its settings can grant access. */
+    private var canAskForLan by mutableStateOf(true)
     private var observation: Job? = null
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { updateAccess() }
 
@@ -119,10 +121,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { model.tick() } }
         setContent {
             MaterialTheme(colorScheme = homeColorScheme()) {
-                Dashboard(model, allowed, onEnable = {
-                    if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) ||
-                        !getPreferences(MODE_PRIVATE).getBoolean("askedForLan", false)
-                    ) {
+                Dashboard(model, allowed, canAskForLan, onEnable = {
+                    if (canAskForLan) {
                         getPreferences(MODE_PRIVATE).edit().putBoolean("askedForLan", true).apply()
                         permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                     } else {
@@ -146,6 +146,8 @@ class MainActivity : ComponentActivity() {
     private fun updateAccess() {
         allowed = !model.api.requiresLanPermission || Build.VERSION.SDK_INT < 37 ||
             checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+        canAskForLan = shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) ||
+            !getPreferences(MODE_PRIVATE).getBoolean("askedForLan", false)
         if (allowed && observation == null) {
             observation = lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -176,7 +178,11 @@ private fun HomeTab(label: String, path: String, selected: Boolean, select: () -
 }
 
 @Composable
-private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> Unit) {
+private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, onEnable: () -> Unit) {
+    var accessPromptClosed by rememberSaveable { mutableStateOf(false) }
+    if (!allowed && !accessPromptClosed) {
+        LocalAccessDialog(canAsk, onEnable, close = { accessPromptClosed = true })
+    }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val roomsScroll = rememberScrollState()
     var toolsScreen by rememberSaveable { mutableStateOf<String?>(null) }
@@ -239,8 +245,8 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (!allowed) {
-                        Text("Allow local network access to reach Silent.", color = Muted)
-                        Button(onClick = onEnable) { Text("Allow local network") }
+                        Text(localAccessHelp(canAsk), color = Muted)
+                        Button(onClick = onEnable) { Text(localAccessAction(canAsk)) }
                     }
                     CompositionLocalProvider(LocalPanelScroll provides scroll) {
                         when {
@@ -271,11 +277,28 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, onEnable: () -> U
     }
 }
 
+private fun localAccessAction(canAsk: Boolean) = if (canAsk) "Allow access" else "Open settings"
+
+private fun localAccessHelp(canAsk: Boolean) =
+    "Home App needs Android's Nearby devices permission to reach your home, on Wi-Fi and over VPN. " +
+        if (canAsk) "Tap Allow access, then Allow." else "In settings, tap Permissions, Nearby devices, then Allow."
+
+@Composable
+private fun LocalAccessDialog(canAsk: Boolean, onEnable: () -> Unit, close: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Allow access to your home") },
+        text = { Text(localAccessHelp(canAsk)) },
+        dismissButton = { TextButton(onClick = close) { Text("Not now") } },
+        confirmButton = { TextButton(onClick = onEnable) { Text(localAccessAction(canAsk)) } },
+    )
+}
+
 @Composable
 private fun ServerStatus(model: DashboardModel, allowed: Boolean, modifier: Modifier) {
     val recent = model.reachable == true && isRecent(model.checkedAt, model.now)
     val label = when {
-        !allowed -> "Access needed"
+        !allowed -> "Permission needed"
         model.needsLan -> "Connect to home Wi-Fi or VPN"
         model.certificateError -> "Silent certificate error"
         recent -> "Silent online"
