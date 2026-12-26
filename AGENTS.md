@@ -9,3 +9,13 @@ Record evidence and its date. Keep temporary captures and investigations in the 
 Keep durable requirements in `specification/` and dated work packages in `plans/`. Leave planning edits uncommitted unless explicitly requested. Commit verified implementation progress in the owning code repository.
 
 See the [shared specification and deployment record](specification/README.md) for cross-repo ownership and pinned revisions.
+
+## Independent of machine and agent
+
+Rule of the owner, 2026-12-26. Any computer and any AI agent must be able to continue the work from a fresh clone.
+
+- Knowledge, decisions and the way of working are Markdown files on GitHub. Large originals, such as photos and measurements, are in Google Drive. A chat, an agent's own memory or a single computer is never the only place.
+- Rules go into `AGENTS.md` or a file it links to. A file for one tool, such as `CLAUDE.md`, only points there.
+- Use paths relative to the repository or the development folder, not the path of one computer.
+- Only disposable, generated test files stay uncommitted, in `.cache/`.
+- Keys, sign-ins and other secrets are the exception. They stay out of git, and the documentation names where they are kept.
