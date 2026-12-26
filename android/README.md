@@ -17,6 +17,22 @@ The build defaults to `https://10.0.0.91:8443`. Override it at build time with `
 In a debug build connected to Silent, tap **Services** in the footer and switch between **List** and **Grid**. The Home API, MQTT broker, and Hue Bridge use the existing health and state responses. The four LAN tool shortcuts open their existing HTTP pages in the browser. The Services entry is available in debug builds.
 
 
+## Build on silent
+
+Since 2026-12-24, release builds are made on the home server silent, not on a Windows PC. Everything is in `~/android` there: `env.sh`, `jdk` (Amazon Corretto 21), `sdk`, a checkout in `home-console`, and the public CA resources in `home-console-res`.
+
+```sh
+UPLOAD=no ~/android/build-home-console.sh
+```
+
+This runs the unit tests and builds the signed release APK. A first build took 13 minutes. Without `UPLOAD=no`, the script also uploads `HomeApp-<version>.apk` to the owner's private Google Drive folder `Projects/home-automation/home-app`, where older versions are kept.
+
+- **The signing key is `~/.android/debug.keystore` on silent.** Never create it again and never commit it. The app updates in place only when it is signed with the same key. Its certificate SHA-256 is `43b052d6…0a03`. Builds up to 0.12.0 had another key.
+- **Improvements accumulate.** The owner says when a new version is deployed. Until then, build with `UPLOAD=no` and leave the version unchanged.
+- **At a deployment**, raise `versionCode` and `versionName`, build with the upload, and record the installed build in the [shared phone record](https://github.com/VectorMind/electro-context/blob/main/projects/home-automation/phone-test-deployment.md).
+
+Waiting for the next version, as of 2026-12-26: the popup that explains the missing local network permission (`5ee7a19`). It builds and the tests pass, but nobody has seen it on a screen. To check it after the install, turn off "Nearby devices" for Home App and open the app again.
+
 ## Shared test phone
 
 Home history and the Wear OS proof of concept share the user's handset. Take the shared test lease before ADB, installation, fixture changes or physical testing on that handset or its paired watch. Update the same record with the installed build before handing the device off. [Shared deployment and exclusive lease](https://github.com/VectorMind/electro-context/blob/main/projects/home-automation/phone-test-deployment.md)
