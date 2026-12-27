@@ -16,4 +16,5 @@ Status: Open
 | Gateway | 200 from the VPN and 404 from the home subnet on 2026-12-27 |
 | Release | 0.14.0 (44) built on Silent at `df01806` and uploaded as `HomeApp.apk` on 2026-12-27. APK SHA-256 `59eca44dd4ba19bee172e20a4c40ebcc065d8bd10c01f557d12fc1cff5a69149`, same signer as 0.13.0 |
 | Landing page and full-window chat, for 0.15.0 | 38 unit tests passed on 2026-12-27 on Silent. A temporary test against a stand-in service drew and used every screen at 384 dp and font scales 1.0 and 1.3, and checked that a chat hides the tabs and that back returns to them |
+| Release | 0.15.0 (45) built on Silent at `630c688` and uploaded as `HomeApp.apk` on 2026-12-27, replacing 0.14.0. APK SHA-256 `c6ada2745fdf6d2a7b44194aeb7494124cc7aa9837651ba206ae15227b03dbfb`, same signer as 0.13.0 |
 | Phone | Waiting for the owner |
