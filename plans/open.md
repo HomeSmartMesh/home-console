@@ -2,7 +2,7 @@
 
 | Packet | Owner | Next action |
 | --- | --- | --- |
-| [Update the app from inside the app](2026-12/27/in-app-updates/plan.md) | Home Console and Home Automation | 0.18.0 is released. The owner picks the look of the update display, then 0.18.1 is the first update from inside the app |
+| [Update the app from inside the app](2026-12/27/in-app-updates/plan.md) | Home Console and Home Automation | 0.18.0 is released. The owner tries 0.18.1 as the first update from inside the app, then the banner and the new bottom section are settled |
 | [Open topics of the Home App](2026-12/27/app-next/plan.md) | Home Console | The owner picks a topic: device keys for the whole app, the VPN inside the app, or agent buttons elsewhere |
 | [Home App over VPN and mobile data](2026-12/24/vpn-access/plan.md) | Home Console | Confirm each connection: mobile data with WireGuard, and home Wi-Fi with and without it |
 | [Open windows on the Heat tab](2026-12/18/window-heating-state/plan.md) | Home Console and Home Automation | Try Heat anyway with a real open window, and check the Tab S7+ layout |

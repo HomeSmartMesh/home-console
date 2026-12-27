@@ -21,7 +21,8 @@ These follow the plan's first idea. The owner can change each of them.
 - Google Drive stays as the second way, for a phone without a connection to Silent.
 - Android asks for confirmation at each update. Updates without a question are possible for an app that updates itself, but nothing here needs that.
 
-- The owner wants updates to be stealthy (2026-12-27): no notification, at most a dot, and a section such as About that expands on a tap and holds the version and updates. Mocks for it are open, 0.18.0 has the dot only.
+- The owner wants updates to be stealthy (2026-12-27): no notification, at most a dot, and a section such as About that expands on a tap and holds the version and updates. 0.18.0 has the dot only.
+- The owner's direction after seeing three mocks (2026-12-27), to be settled after the first update from inside the app: Batteries becomes a part of Health, which frees a place in the bottom row for a new section. A new version shows as a banner above the bottom row that can be hidden. Once hidden, a dot appears on the new section. Opening the section shows the software version and other details.
 
 ## Exit checks
 

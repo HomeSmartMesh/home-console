@@ -19,8 +19,8 @@ Status: Open
 ## Still to do
 
 - The owner installs 0.18.0 from Drive.
-- The owner picks one of three mocks: A, a dot that opens an About panel above the bottom row. B, an About section only inside Services. C, a dot that leads to an About page. All have "Hide this version".
-- Build the chosen look, release it as 0.18.1 and install it from inside the app. Android's own window can only be tried on the phone.
+- The owner updates to 0.18.1 from inside the app. It has no other change and is only on Silent, not on Drive. Android's own window can only be tried on the phone.
+- Settle and build the layout with the banner and the new section, as described in the plan.
 
 ## Known for later
 
