@@ -120,6 +120,11 @@ There is one switch, `HomeSwitch`, used for every on/off item: room lights, ligh
 - A paused room shows the target it will resume at. The target controls stay usable, under the title "Target once resumed".
 - The expanded card lists each window in one low tile (`WindowTiles`), below the slider and presets. The icon and colour carry the state. The first word is dropped when all names in the room share it.
 
+## Agents chat
+
+- The chat fills the tab. The input stays at the bottom, with the agent picker and one button, **Send** or **Stop**, below it.
+- Questions are `Accent` bubbles on the right. Answers are a `HomeCard` over the full width, with the agent, the time and the steps in one `Muted` line that expands.
+
 ## Charts
 
 - Charts sit on the `Inset` panel. They use `Divider` grid lines and `Muted` labels, with the lanes sharing a value gutter on the right.

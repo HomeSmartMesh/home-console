@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+internal const val AgentsIcon = "M6 4H18Q21 4 21 7V14Q21 17 18 17H11L6 21V17Q3 17 3 14V7Q3 4 6 4Z M8 9H16 M8 12.5H13"
 internal const val RoomsIcon = "M4 13V9Q4 6 7 6H17Q20 6 20 9V13 M5 18V20 M19 18V20 M3 12Q5 11 6 14H18Q19 11 21 12V17Q21 18 20 18H4Q3 18 3 17Z"
 internal const val RadiatorIcon = "M5 5Q3 5 3 7V17Q3 19 5 19Q7 19 7 17V7Q7 5 5 5Z M9 5Q7 5 7 7V17Q7 19 9 19Q11 19 11 17V7Q11 5 9 5Z M13 5Q11 5 11 7V17Q11 19 13 19Q15 19 15 17V7Q15 5 13 5Z M17 5Q15 5 15 7V17Q15 19 17 19Q19 19 19 17V7Q19 5 17 5Z M19 8H22 M5 19V21 M17 19V21"
 internal const val BulbIcon = "M9 17H15 M10 20H14 M9 17V15Q5 12 6 8Q7 4 12 4Q17 4 18 8Q19 12 15 15V17"

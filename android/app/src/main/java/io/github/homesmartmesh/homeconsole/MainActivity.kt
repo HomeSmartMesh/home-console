@@ -170,11 +170,16 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun HomeTab(label: String, path: String, selected: Boolean, select: () -> Unit) {
-    Tab(
-        selected = selected, onClick = select, text = { Text(label, maxLines = 1) },
-        unselectedContentColor = Muted,
-        icon = { ControlPictogram(path, androidx.compose.material3.LocalContentColor.current, Modifier.size(22.dp)) },
-    )
+    // Own content, because the text slot of Tab adds margins that leave no room for five tabs on a phone.
+    Tab(selected = selected, onClick = select, unselectedContentColor = Muted) {
+        Column(
+            Modifier.heightIn(min = 64.dp).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            ControlPictogram(path, androidx.compose.material3.LocalContentColor.current, Modifier.size(22.dp))
+            Text(label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleSmall)
+        }
+    }
 }
 
 @Composable
@@ -195,6 +200,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
     val snackbar = remember { SnackbarHostState() }
     SideEffect {
         model.showingSockets = selected == 3 && toolsScreen == null
+        model.showingAgents = selected == 4 && toolsScreen == null
         model.showingBatteries = toolsScreen == "Batteries"
         model.showingDeviceHealth = toolsScreen == "Health"
         model.showingServices = toolsScreen == "Services"
@@ -237,9 +243,12 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                         HomeTab("Heating", RadiatorIcon, selected == 1) { selected = 1 }
                         HomeTab("Lights", BulbIcon, selected == 2) { selected = 2 }
                         HomeTab("Sockets", OutletIcon, selected == 3) { selected = 3 }
+                        HomeTab("Agents", AgentsIcon, selected == 4) { selected = 4 }
                     }
                 }
-                Column(
+                if (allowed && selected == 4 && toolsScreen == null) {
+                    AgentsScreen(model.agents, model.now, Modifier.weight(1f))
+                } else Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                         .padding(horizontal = ScreenMargin, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),

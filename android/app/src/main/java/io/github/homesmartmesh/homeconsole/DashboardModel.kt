@@ -27,6 +27,8 @@ internal class DashboardModel : ViewModel() {
     val api = HomeApi(BuildConfig.HOME_API_ORIGIN)
     private val refreshLock = Mutex()
     private var activeNetwork: Network? = null
+    val agents = AgentChat(AgentApi(api.origin), viewModelScope) { activeNetwork }
+    var showingAgents by mutableStateOf(false)
 
     var lightingPending by mutableStateOf<String?>(null)
         private set
@@ -201,6 +203,9 @@ internal class DashboardModel : ViewModel() {
                     delay(15_000)
                 }
             }
+        }
+        launch {
+            snapshotFlow { showingAgents }.collectLatest { visible -> if (visible) agents.watch() }
         }
         while (true) {
             refreshState(network)

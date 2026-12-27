@@ -2,6 +2,7 @@
 
 | Packet | Owner | Next action |
 | --- | --- | --- |
+| [Chat with the agents on Silent](2026-12/27/agents-chat/plan.md) | Home Console | Try the Agents tab on the phone, then choose the notification service |
 | [Home App over VPN and mobile data](2026-12/24/vpn-access/plan.md) | Home Console | Confirm each connection: mobile data with WireGuard, and home Wi-Fi with and without it |
 | [Open windows on the Heat tab](2026-12/18/window-heating-state/plan.md) | Home Console and Home Automation | Try Heat anyway with a real open window, and check the Tab S7+ layout |
 | [Slate style unification](2026-12/17/slate-style/plan.md) | Home Console | Check font scale 1.3 and the Tab S7+ layouts |
