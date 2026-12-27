@@ -19,6 +19,7 @@ Status: Open
 | Failed checks in 0.18.0 | The owner saw the check fail several times on 2026-12-27. The likely cause is packet loss: from the owner's PC 3 of 15 pings to Silent were lost and one connection took 16 seconds, and the check gave up after 3 seconds. Not measured on the phone |
 | Version with every state | Live on Silent since 2026-12-27, Home Automation `fb1a106`. All 14 test files of the Home API pass |
 | Banner, About and Batteries in Health | 43 unit tests passed on 2026-12-27 on Silent, with a download that continues after dropouts. A temporary test ran the whole screen against the live Home API: banner after the first pull, dot after Hide, About, Health and Batteries, drawn at 384 dp and font scales 1.0 and 1.3 |
+| Releases | 2026-12-27, both built on Silent with 43 unit tests passed and the same signer. 0.19.0 (50) at `c914bef`, uploaded as `HomeApp.apk`, SHA-256 `ebd88612f2cc9596a128235a08eaf14ca38ca1af0f5db37115ccbe929b9de99f`. 0.19.1 (51) at `16c5ce4`, only on Silent and named in `/state`, SHA-256 `8c7478f683f8cb51ca60cff81112468904573f27a9da2e54d1906aab04f226f2` |
 
 ## Still to do
 
