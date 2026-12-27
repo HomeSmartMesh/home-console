@@ -2,7 +2,8 @@ Status: Open
 
 # Implementation
 
-- `AppUpdate.kt` holds the check, the download into Android's installer, its reports and the card on the Services page. The bottom row shows a dot beside the version.
+- `AppUpdate.kt` holds the version from Silent, the download into Android's installer, its reports, the banner and the About page. 0.18.0 still had its own check on the Services page.
+- `home-api/app_release.py` in Home Automation adds `app` to `/state`.
 - `android/silent/` has the build and upload scripts, which existed only on Silent before, and `publish_release.py`.
 - The gateway path is in Home Automation, `home-api/user/silent.Caddyfile`.
 
@@ -15,12 +16,13 @@ Status: Open
 | Flow in the app | A temporary test on 2026-12-27 used that server: check, missing permission, download, hash check, handover to a simulated installer and a failure report. Card drawn at 384 dp and font scales 1.0 and 1.3. The link in the bottom row wasn't drawn |
 | Gateway on Silent | Restarted with the new path on 2026-12-27. Home API and agents answer as before, and `version.json` is served over HTTPS. The previous configuration is beside it as `Caddyfile.before-app-updates` |
 | Release | 0.18.0 (48) built on Silent at `8b6dea5` on 2026-12-27, 41 unit tests passed. Uploaded as `HomeApp.apk`, replacing 0.17.0, and published on Silent. APK SHA-256 `596dc675c61a885096e151f735df6f6159f1fa9ae8ca4a0bd8fbf4ba573eb71b`, same signer |
+| Failed checks in 0.18.0 | The owner saw the check fail several times on 2026-12-27. The likely cause is packet loss: from the owner's PC 3 of 15 pings to Silent were lost and one connection took 16 seconds, and the check gave up after 3 seconds. Not measured on the phone |
+| Version with every state | Live on Silent since 2026-12-27, Home Automation `fb1a106`. All 14 test files of the Home API pass |
+| Banner, About and Batteries in Health | 43 unit tests passed on 2026-12-27 on Silent, with a download that continues after dropouts. A temporary test ran the whole screen against the live Home API: banner after the first pull, dot after Hide, About, Health and Batteries, drawn at 384 dp and font scales 1.0 and 1.3 |
 
 ## Still to do
 
-- The owner installs 0.18.0 from Drive.
-- The owner updates to 0.18.1 from inside the app. It has no other change and is only on Silent, not on Drive. Android's own window can only be tried on the phone.
-- Settle and build the layout with the banner and the new section, as described in the plan.
+- The owner installs 0.19.0 from Drive. 0.19.1 has no other change and is only on Silent, so the banner appears and leads to the first update from inside the app. Android's own window can only be tried on the phone.
 
 ## Known for later
 

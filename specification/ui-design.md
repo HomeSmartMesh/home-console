@@ -120,6 +120,11 @@ There is one switch, `HomeSwitch`, used for every on/off item: room lights, ligh
 - A paused room shows the target it will resume at. The target controls stay usable, under the title "Target once resumed".
 - The expanded card lists each window in one low tile (`WindowTiles`), below the slider and presets. The icon and colour carry the state. The first word is dropped when all names in the room share it.
 
+## Bottom row
+
+- The bottom row holds the status of Silent and the version, then **Health**, **Services** and **About**. Health has two tabs, **Devices** and **Batteries**.
+- A newer app version is a `Tint` banner above the row with **Update** and **Hide**. After Hide, a 6 dp `Accent` dot follows **About**.
+
 ## Agents chat
 
 - The tab opens on a landing page: what is left of both subscriptions, then the chats under **Working now**, **Ready to read** and **Earlier**, and one **New chat** button at the bottom. A working chat shows its current step. There are no preset actions.

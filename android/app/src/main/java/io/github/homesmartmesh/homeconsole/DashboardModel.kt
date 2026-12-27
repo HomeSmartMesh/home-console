@@ -39,7 +39,8 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
             override fun seen(chat: String) = Answers.clear(application, chat)
         },
     ) { activeNetwork }
-    val update = AppUpdate(application, api.origin, viewModelScope) { activeNetwork }
+    val update = AppUpdate(application, api.origin, viewModelScope,
+        application.getSharedPreferences("update", Context.MODE_PRIVATE)) { activeNetwork }
     var showingAgents by mutableStateOf(false)
     /** The chat of a tapped notification, until the screen has opened it. */
     var notifiedChat by mutableStateOf<String?>(null)
@@ -555,7 +556,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
             markReachable()
             snapshot = state
             current = true
-            if (api.requiresLanPermission) update.checkSometimes(now)
+            update.offer(state.app)
         } catch (_: IOException) {
             currentCoroutineContext().ensureActive()
             current = false

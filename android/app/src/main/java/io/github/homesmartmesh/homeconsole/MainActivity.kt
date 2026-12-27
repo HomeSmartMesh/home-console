@@ -202,6 +202,10 @@ private fun HomeTab(label: String, path: String, selected: Boolean, select: () -
 }
 
 @Composable
+private fun HealthPart(label: String, selected: Boolean, select: () -> Unit) =
+    Tab(selected = selected, onClick = select, unselectedContentColor = Muted, text = { Text(label, maxLines = 1) })
+
+@Composable
 private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, onEnable: () -> Unit) {
     var accessPromptClosed by rememberSaveable { mutableStateOf(false) }
     if (!allowed && !accessPromptClosed) {
@@ -210,19 +214,21 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val roomsScroll = rememberScrollState()
     var toolsScreen by rememberSaveable { mutableStateOf<String?>(null) }
+    var healthBatteries by rememberSaveable { mutableStateOf(false) }
     val heatingScroll = rememberScrollState()
     val lightsScroll = rememberScrollState()
     val socketsScroll = rememberScrollState()
     val servicesScroll = rememberScrollState()
     val batteriesScroll = rememberScrollState()
     val healthScroll = rememberScrollState()
+    val aboutScroll = rememberScrollState()
     val snackbar = remember { SnackbarHostState() }
     SideEffect {
         model.showingSockets = selected == 3 && toolsScreen == null
         model.showingAgents = selected == 4 && toolsScreen == null
         Answers.visible = model.agents.openId.takeIf { model.showingAgents }
-        model.showingBatteries = toolsScreen == "Batteries"
-        model.showingDeviceHealth = toolsScreen == "Health"
+        model.showingBatteries = toolsScreen == "Health" && healthBatteries
+        model.showingDeviceHealth = toolsScreen == "Health" && !healthBatteries
         model.showingServices = toolsScreen == "Services"
     }
     LaunchedEffect(model.notifiedChat) {
@@ -242,8 +248,8 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
         lightingFeedback?.let { snackbar.showSnackbar(it) }
     }
     val scroll = when {
-        toolsScreen == "Health" -> healthScroll
-        toolsScreen == "Batteries" -> batteriesScroll
+        toolsScreen == "Health" -> if (healthBatteries) batteriesScroll else healthScroll
+        toolsScreen == "About" -> aboutScroll
         toolsScreen == "Services" -> servicesScroll
         selected == 0 -> roomsScroll
         selected == 1 -> heatingScroll
@@ -266,6 +272,12 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                     ) {
                         TextButton(onClick = { toolsScreen = null }) { Text("Back") }
                         Text(toolsScreen.orEmpty(), style = MaterialTheme.typography.titleLarge)
+                    }
+                    if (toolsScreen == "Health") {
+                        PrimaryTabRow(selectedTabIndex = if (healthBatteries) 1 else 0, containerColor = Screen) {
+                            HealthPart("Devices", !healthBatteries) { healthBatteries = false }
+                            HealthPart("Batteries", healthBatteries) { healthBatteries = true }
+                        }
                     }
                 } else if (!fullChat) {
                     PrimaryTabRow(selectedTabIndex = selected, containerColor = Screen) {
@@ -290,8 +302,8 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                     CompositionLocalProvider(LocalPanelScroll provides scroll) {
                         when {
                             toolsScreen == "Services" -> ServicesPreview(model)
-                            toolsScreen == "Health" -> DeviceHealthScreen(model)
-                            toolsScreen == "Batteries" -> BatteriesScreen(model, wide)
+                            toolsScreen == "Health" -> if (healthBatteries) BatteriesScreen(model, wide) else DeviceHealthScreen(model)
+                            toolsScreen == "About" -> AboutScreen(model)
                             selected == 0 -> RoomsScreen(model)
                             selected == 1 -> HeatingRooms(model, wide)
                             selected == 2 -> LightingScreen(model, wide)
@@ -299,15 +311,25 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                         }
                     }
                 }
+                if (!fullChat && toolsScreen != "About" && model.update.banner) {
+                    AppUpdateBanner(model.update, model.reachable == true && isRecent(model.checkedAt, model.now)) {
+                        toolsScreen = "About"
+                        model.update.install()
+                    }
+                }
                 if (!fullChat) Row(
                     Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = ScreenMargin, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ServerStatus(model, allowed, openUpdate = { toolsScreen = "Services" }, Modifier.weight(1f))
+                    ServerStatus(model, allowed, Modifier.weight(1f))
                     if (toolsScreen == null) {
                         TextButton(onClick = { toolsScreen = "Health" }) { Text("Health") }
-                        TextButton(onClick = { toolsScreen = "Batteries" }) { Text("Batteries") }
                         TextButton(onClick = { toolsScreen = "Services" }) { Text("Services") }
+                        TextButton(onClick = { toolsScreen = "About" }) {
+                            Text("About")
+                            if (model.update.dot) Box(Modifier.padding(start = 5.dp).size(6.dp).background(HomeColors.Accent, CircleShape)
+                                .semantics { contentDescription = "Update available" })
+                        }
                     }
                 }
             }
@@ -334,7 +356,7 @@ private fun LocalAccessDialog(canAsk: Boolean, onEnable: () -> Unit, close: () -
 }
 
 @Composable
-private fun ServerStatus(model: DashboardModel, allowed: Boolean, openUpdate: () -> Unit, modifier: Modifier) {
+private fun ServerStatus(model: DashboardModel, allowed: Boolean, modifier: Modifier) {
     val recent = model.reachable == true && isRecent(model.checkedAt, model.now)
     val label = when {
         !allowed -> "Permission needed"
@@ -356,14 +378,7 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean, openUpdate: ()
                 Text("Last reached · ${age(model.checkedAt, model.now)}", color = Muted,
                     style = MaterialTheme.typography.labelSmall)
             } else {
-                // A newer version is only a small dot here. A tap leads to the Services page.
-                val newer = model.update.release != null
-                Row(if (newer) Modifier.clickable(role = Role.Button, onClickLabel = "Show the update", onClick = openUpdate) else Modifier,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("App ${BuildConfig.VERSION_NAME}", color = Muted, style = MaterialTheme.typography.labelSmall)
-                    if (newer) Box(Modifier.size(6.dp).background(HomeColors.Accent, CircleShape)
-                        .semantics { contentDescription = "Update available" })
-                }
+                Text("App ${BuildConfig.VERSION_NAME}", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

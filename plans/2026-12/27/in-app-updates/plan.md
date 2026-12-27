@@ -10,8 +10,8 @@ The app says that a newer version exists, downloads it from Silent on a tap and 
 
 1. A release build on Silent puts `HomeApp-<versionCode>.apk` and `version.json` into `~/.local/share/home-app`. `version.json` has the version, size and SHA-256, and changes last. An older version, or the same number with other content, is refused. The last three APKs stay.
 2. The gateway serves that folder at `https://10.0.0.91:8443/api/app/v1/`, to the home network and the VPN. [Gateway configuration](https://github.com/HomeSmartMesh/home-automation/blob/main/home-api/user/silent.Caddyfile)
-3. The app looks at `version.json` when it connects, at most every 6 hours, and on a tap. A newer version shows as a small dot beside the version in the bottom row. The Services page has the button.
-4. The app writes the download into Android's installer and checks size and SHA-256 before handing it over. Android asks the owner once more and refuses an APK with another signing key.
+3. The Home API sends the content of `version.json` as `app` with every `/state`, so the app knows of a newer version without a check of its own. A banner above the bottom row offers **Update** and **Hide**. After **Hide** a dot stays on **About** until the next version.
+4. The app writes the download into Android's installer, goes on after a dropout, and checks size and SHA-256 before handing it over. Android asks the owner once more and refuses an APK with another signing key.
 
 ## Decisions
 
@@ -21,8 +21,7 @@ These follow the plan's first idea. The owner can change each of them.
 - Google Drive stays as the second way, for a phone without a connection to Silent.
 - Android asks for confirmation at each update. Updates without a question are possible for an app that updates itself, but nothing here needs that.
 
-- The owner wants updates to be stealthy (2026-12-27): no notification, at most a dot, and a section such as About that expands on a tap and holds the version and updates. 0.18.0 has the dot only.
-- The owner's direction after seeing three mocks (2026-12-27), to be settled after the first update from inside the app: Batteries becomes a part of Health, which frees a place in the bottom row for a new section. A new version shows as a banner above the bottom row that can be hidden. Once hidden, a dot appears on the new section. Opening the section shows the software version and other details.
+- Updates are quiet, as the owner wants (2026-12-27): no notification and no check button, a banner that can be hidden, then only a dot. About shows the version and other details. Batteries is a part of Health, which makes room for About in the bottom row.
 
 ## Exit checks
 

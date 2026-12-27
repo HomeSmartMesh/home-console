@@ -14,7 +14,7 @@ For the debug fixture, start `python tools/fixture.py` from this directory. In a
 
 The build defaults to `https://10.0.0.91:8443`. Override it at build time with `-PhomeConsoleOrigin=<HTTPS origin>` when testing a different listener. Android 17 asks for local network permission on connection. The real endpoint requires its own trusted certificate and commissioning. For a private-CA debug build, pass `-PhomeConsoleDebugResDir=<absolute path>` pointing to an external debug resource directory. Run `python tools/prepare_lan_ca.py <public-root.crt> 10.0.0.91 <absolute path> --debug` to prepare the scoped debug resources. For a release, omit `--debug` and use `-PhomeConsoleReleaseResDir=<absolute path>`. Keep the signing key outside the APK. The regular debug resource set is used when the property is omitted.
 
-**Services** in the bottom row shows the state of the services, the version of the app and its updates, and opens the web pages of the other tools.
+**About** in the bottom row shows the version of the app and its updates. **Services** shows the state of the services and opens the web pages of the other tools.
 
 
 ## Build on silent

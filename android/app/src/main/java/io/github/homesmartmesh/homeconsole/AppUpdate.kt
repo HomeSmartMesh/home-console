@@ -4,24 +4,32 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageInstaller
 import android.net.Network
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import java.io.InputStream
@@ -29,6 +37,8 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
+import java.text.DateFormat
+import java.util.Date
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -42,14 +52,13 @@ import org.json.JSONException
 import org.json.JSONObject
 
 private const val MaxApkBytes = 200_000_000L
-private const val CheckEverySeconds = 6 * 3_600L
+private const val DownloadTries = 5
 
 /** What the build on Silent offers. */
 internal data class AppRelease(val code: Int, val name: String, val file: String, val size: Long, val sha256: String)
 
-/** Reads version.json. A file that doesn't fit is an error, so that a wrong one never leads to an install. */
-internal fun appRelease(json: String): AppRelease {
-    val item = JSONObject(json)
+/** Reads what Silent sends with every state. Content that doesn't fit is an error, so that it never leads to an install. */
+internal fun appRelease(item: JSONObject): AppRelease {
     val release = AppRelease(item.getInt("versionCode"), item.getString("versionName"), item.getString("file"),
         item.getLong("size"), item.getString("sha256"))
     if (!release.file.matches(Regex("HomeApp-[0-9]+\\.apk")) || !release.sha256.matches(Regex("[0-9a-f]{64}")) ||
@@ -57,23 +66,48 @@ internal fun appRelease(json: String): AppRelease {
     return release
 }
 
-/** Copies the APK and fails unless it has exactly the announced size and hash. */
-internal fun copyChecked(input: InputStream, output: OutputStream, release: AppRelease, progress: (Long) -> Unit) {
+/** The bytes that arrived don't belong to the announced APK. Trying again doesn't help. */
+internal class WrongDownload(message: String) : IOException(message)
+
+/**
+ * Copies the APK and fails unless it has exactly the announced size and hash. [open] gives the content from an offset.
+ * After a dropout the copy goes on where it stopped. It gives up after [tries] attempts in a row without new bytes.
+ */
+internal fun copyChecked(
+    output: OutputStream, release: AppRelease, tries: Int = DownloadTries, pause: () -> Unit = {},
+    progress: (Long) -> Unit = {}, open: (Long, (InputStream) -> Unit) -> Unit,
+) {
     val digest = MessageDigest.getInstance("SHA-256")
     val buffer = ByteArray(64 * 1_024)
     var total = 0L
-    while (true) {
-        val count = input.read(buffer)
-        if (count < 0) break
-        total += count
-        if (total > release.size) throw IOException("The download is larger than announced")
-        digest.update(buffer, 0, count)
-        output.write(buffer, 0, count)
-        progress(total)
+    var failures = 0
+    while (total < release.size) {
+        val before = total
+        val problem = try {
+            open(total) { input ->
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (total + count > release.size) throw WrongDownload("The download is larger than announced.")
+                    digest.update(buffer, 0, count)
+                    output.write(buffer, 0, count)
+                    total += count
+                    progress(total)
+                }
+            }
+            null
+        } catch (error: WrongDownload) {
+            throw error
+        } catch (error: IOException) {
+            error
+        }
+        if (total == release.size) break
+        failures = if (total > before) 1 else failures + 1
+        if (failures >= tries) throw IOException("The connection to Silent was lost.", problem)
+        pause()
     }
-    if (total != release.size) throw IOException("The download is incomplete")
     if (digest.digest().joinToString("") { "%02x".format(it) } != release.sha256) {
-        throw IOException("The download doesn't match its checksum")
+        throw WrongDownload("The download doesn't match its checksum.")
     }
 }
 
@@ -109,21 +143,26 @@ class InstallReceiver : BroadcastReceiver() {
     }
 }
 
-/** Finds a newer version on Silent, downloads it on a tap and hands it to Android's installer. */
+/** Knows the version that Silent sent last, downloads it on a tap and hands it to Android's installer. */
 internal class AppUpdate(
     private val context: Context,
     private val origin: URI,
     private val scope: CoroutineScope,
+    private val settings: SharedPreferences,
     private val network: () -> Network?,
 ) {
     /** The newer version, or null while none is known. */
     var release by mutableStateOf<AppRelease?>(null)
         private set
-    var checking by mutableStateOf(false)
-        private set
-    /** True after a check that found nothing newer. */
+    /** True once Silent named its newest version and it isn't newer than this one. */
     var upToDate by mutableStateOf(false)
         private set
+    /** The version whose banner the owner closed. A later version shows its banner again. */
+    private var hidden by mutableIntStateOf(settings.getInt("hidden", 0))
+    val banner: Boolean get() = release?.let { it.code != hidden } == true
+    /** A hidden update leaves only a dot on About. */
+    val dot: Boolean get() = release != null && !banner
+    val busy: Boolean get() = progress != null || installing
     /** From 0 to 1 during the download. */
     var progress by mutableStateOf<Float?>(null)
         private set
@@ -132,7 +171,6 @@ internal class AppUpdate(
         private set
     var problem by mutableStateOf<String?>(null)
         private set
-    private var checkedAt = 0L
     private var session = -1
 
     init {
@@ -146,31 +184,17 @@ internal class AppUpdate(
         }
     }
 
-    /** Quiet check while the app connects. A failure waits for the next connection or a tap. */
-    fun checkSometimes(now: Long) {
-        if (now - checkedAt >= CheckEverySeconds) check(now, quiet = true)
+    /** Takes the version from each state. Silent sends none while it has no build to offer. */
+    fun offer(newest: AppRelease?) {
+        if (busy) return
+        release = newest?.takeIf { it.code > BuildConfig.VERSION_CODE }
+        upToDate = newest != null && release == null
     }
 
-    fun check(now: Long, quiet: Boolean = false) {
-        if (checking || progress != null || installing) return
-        checking = true
-        if (!quiet) problem = null
-        scope.launch {
-            try {
-                val found = appRelease(withContext(Dispatchers.IO) {
-                    open("version.json") { it.inputStream.bufferedReader().use { reader -> reader.readText() } }
-                })
-                checkedAt = now
-                release = found.takeIf { it.code > BuildConfig.VERSION_CODE }
-                upToDate = release == null
-            } catch (_: IOException) {
-                if (!quiet) problem = "The check for updates failed. Try again when Silent is online."
-            } catch (_: JSONException) {
-                if (!quiet) problem = "Silent’s answer about updates could not be read."
-            } finally {
-                checking = false
-            }
-        }
+    fun hide() {
+        val code = release?.code ?: return
+        hidden = code
+        settings.edit().putInt("hidden", code).apply()
     }
 
     fun install() {
@@ -210,16 +234,12 @@ internal class AppUpdate(
         })
         try {
             installer.openSession(id).use { target ->
-                open(wanted.file) { connection ->
-                    target.openWrite("HomeApp", 0, wanted.size).use { output ->
-                        connection.inputStream.use { input ->
-                            copyChecked(input, output, wanted) {
-                                ensureActive()
-                                progress = it.toFloat() / wanted.size
-                            }
-                        }
-                        target.fsync(output)
-                    }
+                target.openWrite("HomeApp", 0, wanted.size).use { output ->
+                    copyChecked(output, wanted, pause = { Thread.sleep(2_000) }, progress = {
+                        ensureActive()
+                        progress = it.toFloat() / wanted.size
+                    }) { offset, read -> open(wanted.file, offset, read) }
+                    target.fsync(output)
                 }
                 val report = Intent(context, InstallReceiver::class.java)
                 // Android adds the result to this intent, so it has to be mutable. It names our own receiver.
@@ -235,25 +255,81 @@ internal class AppUpdate(
         }
     }
 
-    private fun <T> open(file: String, read: (HttpURLConnection) -> T): T {
+    private fun open(file: String, offset: Long, read: (InputStream) -> Unit) {
         val url = origin.resolve("/api/app/v1/$file").toURL()
         val connection = (network()?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
         try {
-            connection.connectTimeout = 3_000
-            connection.readTimeout = 15_000
+            // Packets get lost on the way home, so this waits longer than the status calls, which soon come again.
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 20_000
             connection.instanceFollowRedirects = false
             connection.useCaches = false
-            if (connection.responseCode != 200) throw IOException("Silent returned HTTP ${connection.responseCode}")
-            return read(connection)
+            if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
+            val status = connection.responseCode
+            if (status != (if (offset > 0) 206 else 200)) throw IOException("Silent returned HTTP $status")
+            connection.inputStream.use(read)
         } finally {
             connection.disconnect()
         }
     }
 }
 
-/** The version of the app and what can be done about it, on the Services page. */
+/** A newer version, above the bottom row until the owner closes it. */
 @Composable
-internal fun AppUpdateCard(update: AppUpdate, now: Long, online: Boolean) {
+internal fun AppUpdateBanner(update: AppUpdate, online: Boolean, install: () -> Unit) {
+    val release = update.release ?: return
+    val progress = update.progress
+    Surface(Modifier.fillMaxWidth().padding(horizontal = ScreenMargin, vertical = 4.dp), color = HomeColors.Tint, shape = CardShape) {
+        Row(Modifier.padding(start = CardPadding, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    progress != null -> "Downloading ${release.name}, ${(progress * 100).toInt()} %"
+                    update.installing -> "Confirm the update in Android’s window"
+                    else -> "Home App ${release.name} is available"
+                }, Modifier.weight(1f).padding(vertical = 14.dp), style = MaterialTheme.typography.bodyMedium,
+            )
+            if (!update.busy) {
+                TextButton(onClick = install, enabled = online) { Text("Update") }
+                TextButton(onClick = update::hide) { Text("Hide") }
+            }
+        }
+    }
+}
+
+/** The version of the app, its updates and how it reaches Silent. */
+@Composable
+internal fun AboutScreen(model: DashboardModel) {
+    val context = LocalContext.current
+    val online = model.reachable == true && isRecent(model.checkedAt, model.now)
+    AppUpdateCard(model.update, online)
+    val installed = remember {
+        val at = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))
+    }
+    HomeCard {
+        Column(Modifier.fillMaxWidth().padding(CardPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AboutRow("Version", "${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}")
+            AboutRow("Installed", installed)
+            AboutRow("Silent", "${model.api.origin.host}, " + if (online) "online" else "not reached")
+            model.checkedAt?.let { AboutRow("Last reached", age(it, model.now)) }
+            AboutRow("Notifications", when {
+                !Answers.available(context) -> "Not in this build"
+                Answers.allowed(context) -> "Allowed"
+                else -> "Not allowed"
+            })
+        }
+    }
+}
+
+@Composable
+private fun AboutRow(label: String, value: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text(label, Modifier.weight(1f), color = HomeColors.Muted, style = MaterialTheme.typography.bodyMedium)
+    Text(value, Modifier.weight(2f), textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium)
+}
+
+/** What can be done about a newer version, on the About page. */
+@Composable
+internal fun AppUpdateCard(update: AppUpdate, online: Boolean) {
     val release = update.release
     HomeCard {
         Column(Modifier.fillMaxWidth().padding(CardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -262,8 +338,8 @@ internal fun AppUpdateCard(update: AppUpdate, now: Long, online: Boolean) {
             Text(
                 when {
                     release != null -> "Installed: ${BuildConfig.VERSION_NAME}. Download: ${(release.size / 1e6).roundToInt()} MB"
-                    update.upToDate -> "Build ${BuildConfig.VERSION_CODE}, the newest version."
-                    else -> "Build ${BuildConfig.VERSION_CODE}"
+                    update.upToDate -> "This is the newest version."
+                    else -> "Silent hasn’t named its newest version yet."
                 }, color = HomeColors.Muted, style = MaterialTheme.typography.bodyMedium,
             )
             update.problem?.let { Text(it, color = HomeColors.Warning) }
@@ -278,9 +354,6 @@ internal fun AppUpdateCard(update: AppUpdate, now: Long, online: Boolean) {
                     Text("Downloading, ${(progress * 100).toInt()} %", color = HomeColors.Muted)
                 }
                 release != null -> Button(onClick = update::install, enabled = online) { Text("Update") }
-                else -> Button(onClick = { update.check(now) }, enabled = online && !update.checking) {
-                    Text(if (update.checking) "Checking…" else "Check for updates")
-                }
             }
         }
     }

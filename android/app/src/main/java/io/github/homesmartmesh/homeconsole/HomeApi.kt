@@ -173,6 +173,8 @@ internal data class DashboardSnapshot(
     val roomClimate: Map<String, RoomClimate> = emptyMap(),
     val outdoorWeather: OutdoorWeather? = null,
     val roomContacts: Map<String, List<WindowContact>> = emptyMap(),
+    /** The newest app that Silent offers. */
+    val app: AppRelease? = null,
 ) {
     val roomApertures: Map<String, ApertureStatus> = roomContacts.mapValues { apertureStatus(it.value) }
 }
@@ -232,6 +234,7 @@ internal class HomeApi(url: String) {
             if (knownLights.isEmpty()) emptyList() else listOf(LightRoom("lights", "House lights", knownLights))
         }
         return DashboardSnapshot(
+            app = snapshot.optJSONObject("app")?.let { runCatching { appRelease(it) }.getOrNull() },
             rooms = rooms,
             outlets = outlets,
             brokerConnected = snapshot.opt("brokerConnected") as? Boolean,
