@@ -1,9 +1,12 @@
 package io.github.homesmartmesh.homeconsole
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,9 +95,24 @@ private val BubbleShape = RoundedCornerShape(18.dp)
 internal fun AgentsScreen(chat: AgentChat, now: Long, modifier: Modifier = Modifier) {
     val landing = rememberLazyListState()
     BackHandler(enabled = chat.chatting) { chat.close() }
+    AskForNotifications(ready = chat.status != null && chat.approval == null)
     val code = chat.approval
     if (code != null) ApprovalPage(code, modifier)
     else if (chat.chatting) ChatPage(chat, now, modifier) else LandingPage(chat, now, landing, modifier)
+}
+
+/** Android's own question, once the phone may use the agents. Android stops asking after two refusals. */
+@Composable
+private fun AskForNotifications(ready: Boolean) {
+    val context = LocalContext.current
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(ready) {
+        if (ready && !asked && Answers.available(context) && !Answers.allowed(context)) {
+            asked = true
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }
 
 @Composable

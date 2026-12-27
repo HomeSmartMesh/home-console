@@ -118,6 +118,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Answers.prepare(this)
+        if (savedInstanceState == null) model.notifiedChat = Answers.chat(intent)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { model.tick() } }
         setContent {
             MaterialTheme(colorScheme = homeColorScheme()) {
@@ -133,13 +135,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        Answers.chat(intent)?.let { model.notifiedChat = it }
+    }
+
     override fun onStart() {
         super.onStart()
+        Answers.visible = model.agents.openId.takeIf { model.showingAgents }
         updateAccess()
     }
 
     override fun onStop() {
         super.onStop()
+        Answers.visible = null
         model.pause()
     }
 
@@ -201,9 +210,18 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
     SideEffect {
         model.showingSockets = selected == 3 && toolsScreen == null
         model.showingAgents = selected == 4 && toolsScreen == null
+        Answers.visible = model.agents.openId.takeIf { model.showingAgents }
         model.showingBatteries = toolsScreen == "Batteries"
         model.showingDeviceHealth = toolsScreen == "Health"
         model.showingServices = toolsScreen == "Services"
+    }
+    LaunchedEffect(model.notifiedChat) {
+        model.notifiedChat?.let {
+            toolsScreen = null
+            selected = 4
+            model.agents.open(it)
+            model.notifiedChat = null
+        }
     }
     val heatingFeedback = model.heatingFeedback.takeIf { toolsScreen == null && selected in 0..1 }
     val lightingFeedback = model.lightingFeedback.takeIf { toolsScreen == null && (selected == 0 || selected == 2) }

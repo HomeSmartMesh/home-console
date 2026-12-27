@@ -19,12 +19,13 @@ An Agents tab in the Home App to talk with Claude Code and Codex on Silent. The 
 
 1. The chat.
 2. Device keys, so that the VPN is no longer needed at home. Each phone makes its own key in its secure hardware and shows a short code. The owner approves it on Silent with a role, and only admin may use the agents. An app update keeps the key, a new installation doesn't.
-3. Notifications from Silent to the app, also when it is closed. Proposed: Firebase Cloud Messaging, sent by Silent itself, with no content beyond "an answer is ready". It needs a Firebase project of the owner. The alternative, a connection that the app keeps open to Silent, needs a permanent notification on the phone and works only while the VPN is on.
+3. Notifications from Silent to the app through Firebase Cloud Messaging, also when the app is closed and without the VPN. They show the start of the answer. The owner accepts that Google sees it.
 4. Updating the app from inside the app.
 5. The VPN inside the app.
 
 ## Exit checks
 
 - On the S24+ with the VPN on: ask, follow up, stop a job, go back to the landing page during a job, leave the app and find the answer under Ready to read.
+- With the app closed and the VPN off: a finished answer shows a notification, and a tap opens its chat.
 - At home without the VPN: approve the phone and chat.
 - Without a key, Silent refuses the agents at home and over the VPN.

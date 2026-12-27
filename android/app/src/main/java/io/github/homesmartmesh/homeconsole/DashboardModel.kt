@@ -34,8 +34,14 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
     val agents = AgentChat(
         AgentApi(api.origin, PhoneKey, "${Build.MANUFACTURER} ${Build.MODEL}"), viewModelScope,
         ReadChats(agentSettings.getString("read", null)) { agentSettings.edit().putString("read", it).apply() },
+        object : AgentChat.Notices {
+            override suspend fun token() = Answers.token(application)
+            override fun seen(chat: String) = Answers.clear(application, chat)
+        },
     ) { activeNetwork }
     var showingAgents by mutableStateOf(false)
+    /** The chat of a tapped notification, until the screen has opened it. */
+    var notifiedChat by mutableStateOf<String?>(null)
 
     var lightingPending by mutableStateOf<String?>(null)
         private set
@@ -122,6 +128,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
     fun waitForLan() {
         activeNetwork = null
         needsLan = true
+        agents.waitForHome()
         certificateError = false
         reachable = false
         current = false

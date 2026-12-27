@@ -193,6 +193,11 @@ internal class AgentApi(private val origin: URI, private val key: DeviceKey, pri
         request(network, "messages/$message/cancel", JSONObject())
     }
 
+    /** Tells Silent where Firebase reaches this phone. */
+    suspend fun register(network: Network?, token: String) {
+        request(network, "devices/push", JSONObject().put("token", token))
+    }
+
     private fun message(item: JSONObject): AgentMessage {
         val steps = item.getJSONArray("steps")
         fun time(key: String) = if (item.isNull(key)) null else item.getDouble(key).toLong()
@@ -242,8 +247,15 @@ internal class AgentApi(private val origin: URI, private val key: DeviceKey, pri
 
 /** The state of the Agents tab. It lives as long as the app, so a draft survives a change of tab. */
 internal class AgentChat(
-    private val api: AgentApi, private val scope: CoroutineScope, val read: ReadChats, private val network: () -> Network?,
+    private val api: AgentApi, private val scope: CoroutineScope, val read: ReadChats, private val notices: Notices, private val network: () -> Network?,
 ) {
+    /** What the phone does for notifications about answers. */
+    internal interface Notices {
+        suspend fun token(): String?
+        /** The owner has the answer of this chat on the screen. */
+        fun seen(chat: String)
+    }
+
     /** A chat fills the window, a new one or [openId]. Otherwise the tab shows its landing page. */
     var chatting by mutableStateOf(false)
         private set
@@ -272,6 +284,7 @@ internal class AgentChat(
     var choice by mutableStateOf("auto")
     var draft by mutableStateOf("")
     private var visit = 0
+    private var registered = false
     private val drafts = HashMap<String?, String>()
     private val changed = Channel<Unit>(Channel.CONFLATED)
 
@@ -295,7 +308,10 @@ internal class AgentChat(
                 approval = null
                 topics = list
                 read.start(list)
-                if (found != null && !working && openId == id) list.find { it.id == id }?.let { read.mark(it, list) }
+                if (found != null && !working && openId == id) list.find { it.id == id }?.let {
+                    read.mark(it, list)
+                    notices.seen(id)
+                }
                 val busy = list.filter { it.active }
                 if (!chatting) {
                     progress = busy.take(3).mapNotNull { topic ->
@@ -304,12 +320,14 @@ internal class AgentChat(
                 }
                 status = api.status(network())
                 offline = null
+                register()
                 return if (working) 1_000 else if (busy.isNotEmpty() && !chatting) 2_000 else 15_000
             }
             offline = null
             return 1_000
         } catch (error: NotApproved) {
             approval = error.code
+            registered = false
             if (chatting) close()
             offline = null
             return 4_000
@@ -319,6 +337,26 @@ internal class AgentChat(
             offline = "Silent sent an unexpected answer"
         }
         return 15_000
+    }
+
+    /** Once per start of the app, because Firebase may have changed the token. */
+    private fun register() {
+        if (registered) return
+        registered = true
+        scope.launch {
+            try {
+                notices.token()?.let { api.register(network(), it) }
+            } catch (_: IOException) {
+                registered = false
+            } catch (_: JSONException) {
+                registered = false
+            }
+        }
+    }
+
+    /** The phone has no way to Silent, so nothing refreshes. */
+    fun waitForHome() {
+        offline = "Connect to home Wi-Fi or the VPN to reach the agents"
     }
 
     /** Opens a chat over the full window, or a new one without [id]. */

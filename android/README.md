@@ -33,6 +33,8 @@ This runs the unit tests and builds the signed release APK. A first build took 1
 
 Waiting for the next version, as of 2026-12-26: the popup that explains the missing local network permission (`5ee7a19`). It builds and the tests pass, but nobody has seen it on a screen. To check it after the install, turn off "Nearby devices" for Home App and open the app again.
 
+**Notifications** need `android/app/google-services.json` in the checkout on silent. It belongs to the owner's Firebase project and can be downloaded again in the Firebase console, under the project settings of the Android app. The build works without it, but then the app gets no notifications. The secret key for sending is only in the private folder of `agent-runner` on silent.
+
 ## Shared test phone
 
 Home history and the Wear OS proof of concept share the user's handset. Take the shared test lease before ADB, installation, fixture changes or physical testing on that handset or its paired watch. Update the same record with the installed build before handing the device off. [Shared deployment and exclusive lease](https://github.com/VectorMind/electro-context/blob/main/projects/home-automation/phone-test-deployment.md)

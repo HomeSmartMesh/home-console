@@ -6,6 +6,7 @@ Status: Open
 - `ReadChats` keeps on the phone which answers were opened. Chats from before the first start count as read.
 - The tab bar has five tabs. Their labels use their own layout, since the margins of the stock one leave no room on a phone.
 - `DeviceKey.kt` makes the key and the code, `AgentApi` signs in. The version is in the bottom row and on the Services page.
+- `Notifications.kt` gives the phone's Firebase token to the agent service, shows notifications while the app is open and opens the chat of a tapped one. `push.py` in agent-runner sends them.
 - The gateway on Silent serves `/api/agents/v1/` to the home subnet and the VPN, and the agent service checks the phone. See `home-api/README.md` in Home Automation.
 
 ## Checks
@@ -24,3 +25,4 @@ Status: Open
 | Release | 0.16.0 (46) built on Silent at `06c3e96` and uploaded as `HomeApp.apk` on 2026-12-27, replacing 0.15.0. APK SHA-256 `8f35aadf07699567d710da8b9a1688223c8f2fb447249dafa11dcb8d0ffe671b`, same signer |
 | Phone, 0.16.0 | Approved by the owner on 2026-12-27, "it works" |
 | Way in without a key | Closed on 2026-12-27. 401 without a key from the VPN and from home |
+| Notifications, for 0.17.0 | 39 unit tests passed on 2026-12-27 on Silent. A temporary test with a simulated Android showed a notification, opened its chat from a closed and an open app, and removed it. Google accepted the sending key of Silent. The way through Google to the phone can only be tried on the phone |
