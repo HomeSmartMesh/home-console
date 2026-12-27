@@ -227,6 +227,8 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
     Surface(Modifier.fillMaxSize(), color = Screen, contentColor = Ink) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 740.dp
+            // An open chat takes the whole window. Its back arrow and Android's back return to the Agents page.
+            val fullChat = allowed && selected == 4 && toolsScreen == null && model.agents.chatting
             Column(Modifier.widthIn(max = 920.dp).fillMaxSize()) {
                 if (toolsScreen != null) {
                     Row(
@@ -237,7 +239,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                         TextButton(onClick = { toolsScreen = null }) { Text("Back") }
                         Text(toolsScreen.orEmpty(), style = MaterialTheme.typography.titleLarge)
                     }
-                } else {
+                } else if (!fullChat) {
                     PrimaryTabRow(selectedTabIndex = selected, containerColor = Screen) {
                         HomeTab("Home", RoomsIcon, selected == 0) { selected = 0 }
                         HomeTab("Heating", RadiatorIcon, selected == 1) { selected = 1 }
@@ -269,7 +271,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                         }
                     }
                 }
-                Row(
+                if (!fullChat) Row(
                     Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = ScreenMargin, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

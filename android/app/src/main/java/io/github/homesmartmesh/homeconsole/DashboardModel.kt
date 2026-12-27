@@ -1,12 +1,14 @@
 package io.github.homesmartmesh.homeconsole
 
+import android.app.Application
+import android.content.Context
 import android.net.Network
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import javax.net.ssl.SSLException
@@ -23,11 +25,15 @@ import org.json.JSONObject
 
 internal data class HeatingEdit(val roomId: String?, val targetC: Double)
 
-internal class DashboardModel : ViewModel() {
+internal class DashboardModel(application: Application) : AndroidViewModel(application) {
     val api = HomeApi(BuildConfig.HOME_API_ORIGIN)
     private val refreshLock = Mutex()
     private var activeNetwork: Network? = null
-    val agents = AgentChat(AgentApi(api.origin), viewModelScope) { activeNetwork }
+    private val agentSettings = application.getSharedPreferences("agents", Context.MODE_PRIVATE)
+    val agents = AgentChat(
+        AgentApi(api.origin), viewModelScope,
+        ReadChats(agentSettings.getString("read", null)) { agentSettings.edit().putString("read", it).apply() },
+    ) { activeNetwork }
     var showingAgents by mutableStateOf(false)
 
     var lightingPending by mutableStateOf<String?>(null)

@@ -27,7 +27,9 @@ internal data class AgentInfo(val model: String, val jobs: Int, val left: Double
 
 internal data class AgentStatus(val auto: String, val agents: Map<String, AgentInfo>)
 
-internal data class AgentTopic(val id: String, val title: String, val agent: String, val status: String, val updated: Long)
+internal data class AgentTopic(val id: String, val title: String, val agent: String, val status: String, val updated: Long) {
+    val active get() = status == "queued" || status == "running"
+}
 
 internal data class AgentMessage(
     val id: Int, val text: String, val agent: String, val status: String, val answer: String, val error: String,
@@ -49,13 +51,59 @@ internal fun windowName(minutes: Int): String = when {
 
 internal fun percentLeft(left: Double?) = if (left == null) "?" else "${left.roundToInt()}%"
 
-/** What the picker shows: the agent that a started conversation keeps, or the choice for a new one. */
-internal fun pickerLabel(status: AgentStatus?, choice: String, owner: String?): String {
-    val name = owner ?: choice
-    if (status == null) return AgentNames[name] ?: "Auto"
-    if (name == "auto") return "Auto · " + AgentNames.entries.joinToString(" · ") { "${it.value} ${percentLeft(status.agents[it.key]?.left)}" }
-    val info = status.agents[name]
-    return listOfNotNull(AgentNames[name] ?: name, info?.model, info?.let { "${percentLeft(it.left)} left" }).joinToString(" · ")
+private val ShellWrapper = Regex("""^(?:/\S*/)?(?:ba|z)?sh -l?c (['"])([\s\S]*?)\1?$""")
+
+/** One progress step as a short line: the agent's own sentence, or what it runs, reads or edits. */
+internal fun readableStep(step: String): String {
+    val line = { text: String -> text.trim().lineSequence().firstOrNull().orEmpty() }
+    val detail = step.substringAfter(": ", "").trim()
+    if (detail.isEmpty()) return line(step)
+    val files = { detail.split(", ").joinToString(", ") { it.trimEnd('/').substringAfterLast('/') } }
+    return when (step.substringBefore(": ")) {
+        // Claude names most commands with a sentence of its own.
+        "Bash", "Run" -> if (detail[0].isUpperCase()) line(detail) else "Run " + line(ShellWrapper.find(detail)?.groupValues?.get(2) ?: detail)
+        "Read" -> "Read " + files()
+        "Edit", "MultiEdit", "Write" -> "Edit " + files()
+        "Grep", "Glob" -> "Search for " + line(detail)
+        else -> line(step)
+    }
+}
+
+internal fun jobTime(seconds: Long): String = when {
+    seconds < 60 -> "$seconds s"
+    seconds < 3600 -> "${seconds / 60} min"
+    else -> "${seconds / 3600} h ${seconds % 3600 / 60} min"
+}
+
+/** Which finished chats the owner has opened, kept on the phone. Chats from before the first start count as read. */
+internal class ReadChats(saved: String?, private val save: (String) -> Unit) {
+    private var since by mutableStateOf<Long?>(null)
+    private var read by mutableStateOf<Map<String, Long>>(emptyMap())
+
+    init {
+        // The first line is the start time, then one chat per line with the time of the answer that was read.
+        val lines = saved?.lines().orEmpty()
+        since = lines.firstOrNull()?.toLongOrNull()
+        read = lines.drop(1).mapNotNull { line -> line.substringAfter(' ').toLongOrNull()?.let { line.substringBefore(' ') to it } }.toMap()
+    }
+
+    fun start(topics: List<AgentTopic>) {
+        if (since != null) return
+        since = topics.maxOfOrNull { it.updated } ?: 0
+        store()
+    }
+
+    fun isNew(topic: AgentTopic): Boolean =
+        (topic.status == "done" || topic.status == "failed") && topic.updated > (read[topic.id] ?: since ?: Long.MAX_VALUE)
+
+    fun mark(topic: AgentTopic, topics: List<AgentTopic>) {
+        if (read[topic.id] == topic.updated) return
+        val listed = topics.mapTo(HashSet()) { it.id }
+        read = read.filterKeys(listed::contains) + (topic.id to topic.updated)
+        store()
+    }
+
+    private fun store() = save((listOf("$since") + read.map { "${it.key} ${it.value}" }).joinToString("\n"))
 }
 
 internal class AgentApi(private val origin: URI) {
@@ -148,7 +196,15 @@ internal class AgentApi(private val origin: URI) {
 }
 
 /** The state of the Agents tab. It lives as long as the app, so a draft survives a change of tab. */
-internal class AgentChat(private val api: AgentApi, private val scope: CoroutineScope, private val network: () -> Network?) {
+internal class AgentChat(
+    private val api: AgentApi, private val scope: CoroutineScope, val read: ReadChats, private val network: () -> Network?,
+) {
+    /** A chat fills the window, a new one or [openId]. Otherwise the tab shows its landing page. */
+    var chatting by mutableStateOf(false)
+        private set
+    /** The last message of each working chat, for the landing page. */
+    var progress by mutableStateOf<Map<String, AgentMessage>>(emptyMap())
+        private set
     var status by mutableStateOf<AgentStatus?>(null)
         private set
     var topics by mutableStateOf<List<AgentTopic>>(emptyList())
@@ -167,17 +223,19 @@ internal class AgentChat(private val api: AgentApi, private val scope: Coroutine
         private set
     var choice by mutableStateOf("auto")
     var draft by mutableStateOf("")
+    private var visit = 0
+    private val drafts = HashMap<String?, String>()
     private val changed = Channel<Unit>(Channel.CONFLATED)
 
-    /** Refreshes while the tab is visible: every second during a job, otherwise every 15 seconds. */
+    /** Refreshes while the tab is visible: every 1 to 2 seconds during a job on the page, otherwise every 15 seconds. */
     suspend fun watch() {
         while (true) {
-            val working = refresh()
-            withTimeoutOrNull(if (working) 1_000 else 15_000) { changed.receive() }
+            val pause = refresh()
+            withTimeoutOrNull(pause) { changed.receive() }
         }
     }
 
-    private suspend fun refresh(): Boolean {
+    private suspend fun refresh(): Long {
         val id = openId
         val before = talk?.takeIf { it.id == id }?.messages?.lastOrNull()?.active == true
         try {
@@ -185,22 +243,43 @@ internal class AgentChat(private val api: AgentApi, private val scope: Coroutine
             if (openId == id) talk = found
             val working = found?.messages?.lastOrNull()?.active == true
             if (!working || !before) {
+                val list = api.topics(network())
+                topics = list
+                read.start(list)
+                if (found != null && !working && openId == id) list.find { it.id == id }?.let { read.mark(it, list) }
+                val busy = list.filter { it.active }
+                if (!chatting) {
+                    progress = busy.take(3).mapNotNull { topic ->
+                        api.talk(network(), topic.id).messages.lastOrNull()?.let { topic.id to it }
+                    }.toMap()
+                }
                 status = api.status(network())
-                topics = api.topics(network())
+                offline = null
+                return if (working) 1_000 else if (busy.isNotEmpty() && !chatting) 2_000 else 15_000
             }
             offline = null
-            return working
+            return 1_000
         } catch (error: IOException) {
             offline = (error as? AgentRefused)?.message ?: "Silent is not reachable"
         } catch (_: JSONException) {
             offline = "Silent sent an unexpected answer"
         }
-        return false
+        return 15_000
     }
 
-    fun open(id: String?) {
+    /** Opens a chat over the full window, or a new one without [id]. */
+    fun open(id: String?) = show(id, true)
+
+    /** Back to the landing page. A running job continues on Silent. */
+    fun close() = show(null, false)
+
+    private fun show(id: String?, chat: Boolean) {
         if (id != openId) talk = null
+        drafts[openId] = draft
+        draft = drafts[id].orEmpty()
         openId = id
+        chatting = chat
+        visit++
         refused = null
         changed.trySend(Unit)
     }
@@ -209,10 +288,14 @@ internal class AgentChat(private val api: AgentApi, private val scope: Coroutine
         val text = draft.trim()
         if (text.isEmpty()) return
         val from = openId
+        val here = visit
         act {
             val id = api.send(network(), text, choice, from)
-            if (draft.trim() == text) draft = ""
-            if (openId == from) openId = id
+            if (drafts[from]?.trim() == text) drafts.remove(from)
+            if (visit == here) {
+                if (draft.trim() == text) draft = ""
+                openId = id
+            }
         }
     }
 
@@ -229,7 +312,7 @@ internal class AgentChat(private val api: AgentApi, private val scope: Coroutine
             try {
                 request()
             } catch (error: IOException) {
-                refused = (error as? AgentRefused)?.message ?: "No answer from Silent. Look in All before sending it again."
+                refused = (error as? AgentRefused)?.message ?: "No answer from Silent. Look in the list of chats before sending it again."
             } catch (_: JSONException) {
                 refused = "Silent sent an unexpected answer"
             } finally {

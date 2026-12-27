@@ -6,15 +6,41 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AgentChatTest {
-    private fun info(model: String, left: Double?) = AgentInfo(model, 0, left, emptyList())
-    private val status = AgentStatus("codex", mapOf("claude" to info("Opus 5.6 medium", 67.7), "codex" to info("Sol 6.2 medium", null)))
+    private fun topic(id: String, status: String, updated: Long) = AgentTopic(id, id, "codex", status, updated)
 
     @Test
-    fun thePickerShowsTheChoiceUntilAConversationHasItsAgent() {
-        assertEquals("Auto · Claude 68% · Codex ?", pickerLabel(status, "auto", null))
-        assertEquals("Codex · Sol 6.2 medium · ? left", pickerLabel(status, "codex", null))
-        assertEquals("Claude · Opus 5.6 medium · 68% left", pickerLabel(status, "codex", "claude"))
-        assertEquals("Auto", pickerLabel(null, "auto", null))
+    fun stepsAreShortAndReadable() {
+        assertEquals("I will look first.", readableStep("I will look first.\nThen act."))
+        assertEquals("Run uptime -p; id", readableStep("Run: /bin/bash -lc 'uptime -p; id'"))
+        assertEquals("Run pwd; cat a", readableStep("Run: /bin/bash -lc \"pwd; cat a"))
+        assertEquals("Run df -h", readableStep("Bash: df -h"))
+        assertEquals("Check the disk", readableStep("Bash: Check the disk"))
+        assertEquals("Edit server.py, a.md", readableStep("Edit: /home/x/server.py, docs/a.md"))
+        assertEquals("Note: this stays", readableStep("Note: this stays"))
+    }
+
+    @Test
+    fun durationsUseTheLargestUnit() {
+        assertEquals(listOf("59 s", "1 min", "1 h 2 min"), listOf(59L, 119L, 3_725L).map(::jobTime))
+    }
+
+    @Test
+    fun onlyAnswersThatFinishedLaterAreNew() {
+        var saved: String? = null
+        val old = topic("old", "done", 100)
+        val job = topic("job", "running", 90)
+        val chats = ReadChats(null) { saved = it }
+        assertEquals(false, chats.isNew(old))
+        chats.start(listOf(old, job))
+        assertEquals(listOf(false, false), listOf(old, job).map(chats::isNew))
+        val done = job.copy(status = "done", updated = 120)
+        assertEquals(true, chats.isNew(done))
+        assertEquals(false, chats.isNew(done.copy(status = "cancelled")))
+        chats.mark(done, listOf(old, done))
+        val again = ReadChats(saved) {}
+        assertEquals(false, again.isNew(done))
+        assertEquals(true, again.isNew(done.copy(updated = 130)))
+        assertEquals(true, again.isNew(topic("other", "failed", 110)))
     }
 
     @Test
