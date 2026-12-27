@@ -14,7 +14,7 @@ For the debug fixture, start `python tools/fixture.py` from this directory. In a
 
 The build defaults to `https://10.0.0.91:8443`. Override it at build time with `-PhomeConsoleOrigin=<HTTPS origin>` when testing a different listener. Android 17 asks for local network permission on connection. The real endpoint requires its own trusted certificate and commissioning. For a private-CA debug build, pass `-PhomeConsoleDebugResDir=<absolute path>` pointing to an external debug resource directory. Run `python tools/prepare_lan_ca.py <public-root.crt> 10.0.0.91 <absolute path> --debug` to prepare the scoped debug resources. For a release, omit `--debug` and use `-PhomeConsoleReleaseResDir=<absolute path>`. Keep the signing key outside the APK. The regular debug resource set is used when the property is omitted.
 
-In a debug build connected to Silent, tap **Services** in the footer and switch between **List** and **Grid**. The Home API, MQTT broker, and Hue Bridge use the existing health and state responses. The four LAN tool shortcuts open their existing HTTP pages in the browser. The Services entry is available in debug builds.
+**Services** in the bottom row shows the state of the services and the version of the app, and opens the web pages of the other tools.
 
 
 ## Build on silent
@@ -31,9 +31,17 @@ This runs the unit tests and builds the signed release APK. A first build took 1
 - **Improvements accumulate.** The owner says when a new version is deployed. Until then, build with `UPLOAD=no` and leave the version unchanged.
 - **At a deployment**, raise `versionCode` and `versionName`, build with the upload, and record the installed build in the [shared phone record](https://github.com/VectorMind/electro-context/blob/main/projects/home-automation/phone-test-deployment.md).
 
-Waiting for the next version, as of 2026-12-26: the popup that explains the missing local network permission (`5ee7a19`). It builds and the tests pass, but nobody has seen it on a screen. To check it after the install, turn off "Nearby devices" for Home App and open the app again.
-
 **Notifications** need `android/app/google-services.json` in the checkout on silent. It belongs to the owner's Firebase project and can be downloaded again in the Firebase console, under the project settings of the Android app. The build works without it, but then the app gets no notifications. The secret key for sending is only in the private folder of `agent-runner` on silent.
+
+### Look at screens without a phone
+
+Silent has no emulator. A temporary Robolectric test can draw the real screens as images. Use a copy of the repository, so that the test and its dependencies never reach Git.
+
+- Add `org.robolectric:robolectric:4.16.1`, `androidx.compose.ui:ui-test-junit4` and `androidx.compose.ui:ui-test-manifest` to the copy, and set `testOptions { unitTests.isIncludeAndroidResources = true }`.
+- Annotate the test with `@GraphicsMode(GraphicsMode.Mode.NATIVE)` and `@Config(sdk = [35], qualifiers = "w384dp-h780dp-xhdpi")`, which matches the S24+. Save `onRoot().captureToImage()` as PNG.
+- Check font scales 1.0 and 1.3. Remove the copy afterwards.
+
+The secure hardware key and notifications through Google can only be tried on the phone.
 
 ## Shared test phone
 

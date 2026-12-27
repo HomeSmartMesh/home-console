@@ -15,13 +15,13 @@ An Agents tab in the Home App to talk with Claude Code and Codex on Silent. The 
 - Each phone has its own key from its secure hardware and a role, and only admin may use the agents. This covers the Agents tab only. The rest of the app and SSH stay as they are.
 - Approved phones need no VPN at home. From outside the VPN stays, so nothing is open to the internet.
 
-## Next steps, in this order
+## Steps
 
 1. The chat.
 2. Device keys, so that the VPN is no longer needed at home. Each phone makes its own key in its secure hardware and shows a short code. The owner approves it on Silent with a role, and only admin may use the agents. An app update keeps the key, a new installation doesn't.
 3. Notifications from Silent to the app through Firebase Cloud Messaging, also when the app is closed and without the VPN. They show the start of the answer. The owner accepts that Google sees it.
-4. Updating the app from inside the app.
-5. The VPN inside the app.
+
+All three are done. What follows is in [Next steps of the Home App](../app-next/plan.md).
 
 ## Exit checks
 

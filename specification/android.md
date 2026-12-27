@@ -1,14 +1,14 @@
 # Android platform and distribution
 
-Proposed compatibility baseline for Home Console.
+Compatibility baseline for Home Console.
 
-| Setting | Proposal |
+| Setting | Value |
 | --- | --- |
 | Minimum OS | Android 13, `minSdk = 33` |
 | Compile and target | Android 17, `compileSdk = 37` and `targetSdk = 37` |
 | UI | One Kotlin and Jetpack Compose app using Material 3 Adaptive window size classes |
 | Backend | Shared Silent HTTPS API at `/api/home/v1/`, with health, snapshots and commands |
-| Primary release route | Signed Android App Bundle through an account-restricted Google Play internal test |
+| Release route | Signed APK from Silent through the owner's private Google Drive. [Build](../android/README.md#build-on-silent) |
 
 | Device | Role |
 | --- | --- |

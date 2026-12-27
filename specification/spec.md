@@ -1,10 +1,10 @@
 # Home Console product spec
 
-Status: Draft for review, 2026-12-09
+Status: in use. Written 2026-12-09 and extended with each accepted change
 
 ## Outcome
 
-Give the Android user one place to find the apps on Silent, perform frequent home actions, and see whether the displayed state is current. The first implementation targets one light and one heating zone. Access to all seven dashboard entries remains part of the wider product scope.
+Give the Android user one place to find the apps on Silent, perform frequent home actions, and see whether the displayed state is current. Access to all seven dashboard entries remains part of the wider product scope.
 
 ## Proposed user-visible behavior
 

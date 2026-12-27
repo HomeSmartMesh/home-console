@@ -1,4 +1,4 @@
-Status: Open
+Status: Closed
 
 # Implementation
 
@@ -27,3 +27,4 @@ Status: Open
 | Way in without a key | Closed on 2026-12-27. 401 without a key from the VPN and from home |
 | Notifications, for 0.17.0 | 39 unit tests passed on 2026-12-27 on Silent. A temporary test with a simulated Android showed a notification, opened its chat from a closed and an open app, and removed it. Google accepted the sending key of Silent. The way through Google to the phone can only be tried on the phone |
 | Release | 0.17.0 (47) built on Silent at `58babd3` and uploaded as `HomeApp.apk` on 2026-12-27, replacing 0.16.0. APK SHA-256 `a45436078271a296ee63842ca66963c018678e49f1fcf4ad14b77c5b193f6693`, same signer |
+| Phone, 0.17.0 | Notifications tried by the owner on 2026-12-27, "all working great" |

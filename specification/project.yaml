@@ -1,5 +1,5 @@
 id: home-console
-status: discovery
+status: active
 repository:
   root: dev
   path: HomeSmartMesh/home-console
@@ -12,6 +12,9 @@ backend:
   repository: https://github.com/HomeSmartMesh/home-automation
   host: silent
   dashboard: http://silent/
+agents:
+  repository: https://github.com/VectorMind/agent-runner
+  contract: https://github.com/VectorMind/agent-runner/blob/main/api.md
 related:
   home_control:
     repository: https://github.com/MicroWebStacks/astro-home-control

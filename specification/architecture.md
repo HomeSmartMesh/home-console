@@ -45,6 +45,6 @@ Consider a separate Hue adapter unit only if its lifecycle needs to be independe
 
 ## Silent availability today
 
-Silent runs the read-only Home Console API and Caddy HTTPS ingress as enabled user services with lingering. The app uses `https://10.0.0.91:8443`. Astro and the port-80 dashboard keep their existing HTTP listeners. The installed Android build trusts Silent's CA for its IP only.
+Silent runs the Home API, the agent service and the Caddy HTTPS ingress as enabled user services with lingering. The app uses `https://10.0.0.91:8443`. Astro and the port-80 dashboard keep their existing HTTP listeners. The installed Android build trusts Silent's CA for its IP only.
 
 While visible, the app checks state again about every 12 seconds when idle, with request timeouts adding to that interval if Silent is unreachable. Returning to the app triggers a health check and snapshot immediately. A reachable API with stale thermostat data keeps Silent's online indicator separate from the stale readings. No manual refresh is required. [Heating lifecycle and verification](../plans/2026-12/09/heating-ui/implementation.md)
