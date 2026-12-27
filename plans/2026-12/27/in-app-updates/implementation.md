@@ -2,7 +2,7 @@ Status: Open
 
 # Implementation
 
-- `AppUpdate.kt` holds the check, the download into Android's installer, its reports and the card on the Services page. The bottom row shows **Update available**.
+- `AppUpdate.kt` holds the check, the download into Android's installer, its reports and the card on the Services page. The bottom row shows a dot beside the version.
 - `android/silent/` has the build and upload scripts, which existed only on Silent before, and `publish_release.py`.
 - The gateway path is in Home Automation, `home-api/user/silent.Caddyfile`.
 

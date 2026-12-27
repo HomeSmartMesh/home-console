@@ -355,12 +355,15 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean, openUpdate: ()
             if (allowed && !recent && model.checkedAt != null) {
                 Text("Last reached · ${age(model.checkedAt, model.now)}", color = Muted,
                     style = MaterialTheme.typography.labelSmall)
-            } else if (model.update.release != null) {
-                Text("Update available", Modifier.clickable(role = Role.Button, onClick = openUpdate),
-                    color = HomeColors.Accent, fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.labelMedium)
             } else {
-                Text("App ${BuildConfig.VERSION_NAME}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                // A newer version is only a small dot here. A tap leads to the Services page.
+                val newer = model.update.release != null
+                Row(if (newer) Modifier.clickable(role = Role.Button, onClickLabel = "Show the update", onClick = openUpdate) else Modifier,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("App ${BuildConfig.VERSION_NAME}", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    if (newer) Box(Modifier.size(6.dp).background(HomeColors.Accent, CircleShape)
+                        .semantics { contentDescription = "Update available" })
+                }
             }
         }
     }
