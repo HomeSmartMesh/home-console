@@ -18,7 +18,8 @@ Paths are on Silent, reached with `ssh silent` from home or over the VPN.
 | What | Where |
 | --- | --- |
 | App checkout used for builds | `~/android/home-console` |
-| Build and upload scripts, build log | `~/android/build-home-console.sh`, `~/android/upload-home-console.sh`, `~/android/build.log`. Not in git yet |
+| Build and upload scripts, build log | [`android/silent/`](../android/silent), linked from `~/android`. The log is `~/android/build.log` |
+| Versions offered to the app | `~/.local/share/home-app`, served by the gateway at `/api/app/v1/` |
 | JDK, Android SDK, public CA resources | `~/android/jdk`, `~/android/sdk`, `~/android/home-console-res` |
 | Uploaded APK | `HomeApp.apk` in the owner's Google Drive, `Projects/home-automation/home-app` |
 | Home API | `home-api/` in [Home Automation](https://github.com/HomeSmartMesh/home-automation). The live checkout is `~/raspi` |

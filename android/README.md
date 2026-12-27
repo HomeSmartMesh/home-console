@@ -14,7 +14,7 @@ For the debug fixture, start `python tools/fixture.py` from this directory. In a
 
 The build defaults to `https://10.0.0.91:8443`. Override it at build time with `-PhomeConsoleOrigin=<HTTPS origin>` when testing a different listener. Android 17 asks for local network permission on connection. The real endpoint requires its own trusted certificate and commissioning. For a private-CA debug build, pass `-PhomeConsoleDebugResDir=<absolute path>` pointing to an external debug resource directory. Run `python tools/prepare_lan_ca.py <public-root.crt> 10.0.0.91 <absolute path> --debug` to prepare the scoped debug resources. For a release, omit `--debug` and use `-PhomeConsoleReleaseResDir=<absolute path>`. Keep the signing key outside the APK. The regular debug resource set is used when the property is omitted.
 
-**Services** in the bottom row shows the state of the services and the version of the app, and opens the web pages of the other tools.
+**Services** in the bottom row shows the state of the services, the version of the app and its updates, and opens the web pages of the other tools.
 
 
 ## Build on silent
@@ -25,7 +25,7 @@ Since 2026-12-24, release builds are made on the home server silent, not on a Wi
 UPLOAD=no ~/android/build-home-console.sh
 ```
 
-This runs the unit tests and builds the signed release APK. A first build took 13 minutes. Without `UPLOAD=no`, the script also uploads the build as `HomeApp.apk` to the owner's private Google Drive folder `Projects/home-automation/home-app`. Since 0.14.0 every upload replaces that one file. The files of older versions beside it, up to `HomeApp-0.13.0.apk`, stay untouched.
+This runs the unit tests and builds the signed release APK. A first build took 13 minutes. Without `UPLOAD=no`, the script also offers the build to the installed app ([publish_release.py](silent/publish_release.py)) and uploads it as `HomeApp.apk` to the owner's private Google Drive folder `Projects/home-automation/home-app`. Since 0.14.0 every upload replaces that one file. The files of older versions beside it, up to `HomeApp-0.13.0.apk`, stay untouched.
 
 - **The signing key is `~/.android/debug.keystore` on silent.** Never create it again and never commit it. The app updates in place only when it is signed with the same key. Its certificate SHA-256 is `43b052d6…0a03`. Builds up to 0.12.0 had another key.
 - **Improvements accumulate.** The owner says when a new version is deployed. Until then, build with `UPLOAD=no` and leave the version unchanged.

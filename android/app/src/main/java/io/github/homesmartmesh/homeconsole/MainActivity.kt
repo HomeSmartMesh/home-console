@@ -121,6 +121,16 @@ class MainActivity : ComponentActivity() {
         Answers.prepare(this)
         if (savedInstanceState == null) model.notifiedChat = Answers.chat(intent)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { model.tick() } }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                InstallReports.question.collect { question ->
+                    if (question != null) {
+                        InstallReports.question.value = null
+                        startActivity(question)
+                    }
+                }
+            }
+        }
         setContent {
             MaterialTheme(colorScheme = homeColorScheme()) {
                 Dashboard(model, allowed, canAskForLan, onEnable = {
@@ -293,7 +303,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                     Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = ScreenMargin, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ServerStatus(model, allowed, Modifier.weight(1f))
+                    ServerStatus(model, allowed, openUpdate = { toolsScreen = "Services" }, Modifier.weight(1f))
                     if (toolsScreen == null) {
                         TextButton(onClick = { toolsScreen = "Health" }) { Text("Health") }
                         TextButton(onClick = { toolsScreen = "Batteries" }) { Text("Batteries") }
@@ -324,7 +334,7 @@ private fun LocalAccessDialog(canAsk: Boolean, onEnable: () -> Unit, close: () -
 }
 
 @Composable
-private fun ServerStatus(model: DashboardModel, allowed: Boolean, modifier: Modifier) {
+private fun ServerStatus(model: DashboardModel, allowed: Boolean, openUpdate: () -> Unit, modifier: Modifier) {
     val recent = model.reachable == true && isRecent(model.checkedAt, model.now)
     val label = when {
         !allowed -> "Permission needed"
@@ -345,6 +355,10 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean, modifier: Modi
             if (allowed && !recent && model.checkedAt != null) {
                 Text("Last reached · ${age(model.checkedAt, model.now)}", color = Muted,
                     style = MaterialTheme.typography.labelSmall)
+            } else if (model.update.release != null) {
+                Text("Update available", Modifier.clickable(role = Role.Button, onClick = openUpdate),
+                    color = HomeColors.Accent, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium)
             } else {
                 Text("App ${BuildConfig.VERSION_NAME}", color = Muted, style = MaterialTheme.typography.labelSmall)
             }

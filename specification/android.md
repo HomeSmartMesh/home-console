@@ -26,6 +26,8 @@ When an agent has finished, Silent sends a notification through Firebase Cloud M
 
 The app requests Android 17's `ACCESS_LOCAL_NETWORK` runtime permission when the user connects to Silent. On Android 13 the same HTTPS client needs the normal `INTERNET` permission. Show a distinct state for denied or revoked LAN access and allow the user to retry or open settings. A dialog explains the missing permission when the app opens. It leads to Android's prompt, or to the app's settings page once Android no longer shows the prompt. The Android SDK version is independent of the shared API version. [Android 17 SDK](https://developer.android.com/about/versions/17/setup-sdk) · [Local network permission](https://developer.android.com/privacy-and-security/local-network-permission)
 
+The app finds newer versions of itself on Silent, at home or over the VPN. The bottom row shows **Update available**, and the Services page downloads it, checks its size and SHA-256 and hands it to Android's installer, which asks for confirmation. Android needs the permission to install apps once for the Home App. [Plan](../plans/2026-12/27/in-app-updates/plan.md)
+
 Keep the application ID stable after the first distributed build. Increase `versionCode` for updates and record the `versionName`, source commit, and compatible backend API version. Keep signing keys and credentials outside Git. Installation and updates must work without enabling developer options on the tablet or primary phone. [Android app signing](https://developer.android.com/studio/publish/app-signing)
 
 See the [Android platform and first rollout packet](../plans/2026-12/09/android-first-rollout/plan.md) for channel options, setup decisions, and device checks.

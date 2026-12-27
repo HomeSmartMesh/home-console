@@ -6,13 +6,7 @@ The app is at 0.17.0. These are the open topics, in no order. The owner decides 
 
 ## Update the app from inside the app
 
-Today the owner downloads `HomeApp.apk` from Google Drive and opens it.
-
-- Outcome: the app says that a newer version exists, downloads it on a tap and hands it to Android's installer.
-- One idea: the build puts the APK and a small file with version, size and SHA-256 on Silent, and the gateway serves them at home and over the VPN. The app compares `versionCode` and checks the hash. Android itself refuses an APK with another signing key.
-- To decide: whether only approved phones may download, and whether Drive stays as the second way.
-- Android needs the permission to install unknown apps once for the Home App.
-- Done when the phone goes from one version to the next without Drive, and the approval of the phone is still valid afterwards.
+Moved to [its own plan](../in-app-updates/plan.md) on 2026-12-27.
 
 ## Device keys and roles for the whole app
 
@@ -40,7 +34,6 @@ Today the separate WireGuard app connects the phone.
 
 ## Small things left over
 
-- The scripts `build-home-console.sh` and `upload-home-console.sh` exist only in `~/android` on Silent. They aren't in a repository yet.
 - `AGENTS.md` says to leave planning edits uncommitted, but its newer rule says that knowledge is on GitHub. The owner hasn't decided which one holds.
 - Three of the oldest plans describe steps that later releases replaced. The owner hasn't decided whether to close them: first rollout, shared light and heating control, and discovery.
 - The popup for the missing local network permission has never been seen on a screen. It appears when "Nearby devices" is off for the Home App.
