@@ -327,6 +327,8 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean, modifier: Modi
             if (allowed && !recent && model.checkedAt != null) {
                 Text("Last reached · ${age(model.checkedAt, model.now)}", color = Muted,
                     style = MaterialTheme.typography.labelSmall)
+            } else {
+                Text("App ${BuildConfig.VERSION_NAME}", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

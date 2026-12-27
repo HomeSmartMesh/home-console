@@ -7,11 +7,16 @@ import androidx.compose.runtime.setValue
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
+import java.security.GeneralSecurityException
+import java.security.ProviderException
+import java.util.Base64
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -20,6 +25,8 @@ import org.json.JSONObject
 
 /** The agents on Silent. The service is VectorMind/agent-runner, and its api.md describes the calls. */
 internal val AgentNames = linkedMapOf("claude" to "Claude", "codex" to "Codex")
+
+private const val SignInPurpose = "agent-runner sign-in v1"
 
 internal data class AgentLimit(val window: String, val left: Double)
 
@@ -40,7 +47,10 @@ internal data class AgentMessage(
 
 internal data class AgentTalk(val id: String, val title: String, val messages: List<AgentMessage>)
 
-internal class AgentRefused(message: String) : IOException(message)
+internal class AgentRefused(message: String, val status: Int = 0) : IOException(message)
+
+/** The owner has not approved this phone on Silent yet. */
+internal class NotApproved(val code: String) : IOException("This phone is not approved")
 
 internal fun windowName(minutes: Int): String = when {
     minutes <= 0 -> "Limit"
@@ -106,7 +116,41 @@ internal class ReadChats(saved: String?, private val save: (String) -> Unit) {
     private fun store() = save((listOf("$since") + read.map { "${it.key} ${it.value}" }).joinToString("\n"))
 }
 
-internal class AgentApi(private val origin: URI) {
+internal class AgentApi(private val origin: URI, private val key: DeviceKey, private val model: String) {
+    private var session: String? = null
+    private val signingIn = Mutex()
+
+    /** The phone proves with a signature that it holds an approved key, and gets a session for an hour. */
+    private suspend fun signIn(network: Network?, expired: String?): String = signingIn.withLock {
+        session?.takeIf { it != expired }?.let { return it }
+        try {
+            val public = withContext(Dispatchers.IO) { key.public() }
+            val hello = JSONObject(exchange(network, "devices/hello", JSONObject()
+                .put("key", Base64.getEncoder().encodeToString(public)).put("model", model), null))
+            if (!hello.getBoolean("approved")) throw NotApproved(deviceCode(public))
+            val nonce = hello.getString("nonce")
+            val signature = withContext(Dispatchers.IO) { key.sign("$SignInPurpose\n$nonce".encodeToByteArray()) }
+            JSONObject(exchange(network, "devices/login", JSONObject()
+                .put("nonce", nonce).put("signature", Base64.getEncoder().encodeToString(signature)), null))
+                .getString("session").also { session = it }
+        } catch (error: GeneralSecurityException) {
+            throw AgentRefused("The key store of this phone failed: ${error.message}")
+        } catch (error: ProviderException) {
+            throw AgentRefused("The key store of this phone failed: ${error.message}")
+        }
+    }
+
+    private suspend fun call(network: Network?, route: String, body: JSONObject? = null): String {
+        val used = session ?: signIn(network, null)
+        return try {
+            exchange(network, route, body, used)
+        } catch (error: AgentRefused) {
+            // A session ends after an hour and when the service restarts. Silent did nothing with a refused call.
+            if (error.status != 401) throw error
+            exchange(network, route, body, signIn(network, used))
+        }
+    }
+
     suspend fun status(network: Network?): AgentStatus {
         val result = request(network, "status")
         val engines = result.getJSONObject("engines")
@@ -163,7 +207,7 @@ internal class AgentApi(private val origin: URI) {
 
     private suspend fun request(network: Network?, route: String, body: JSONObject? = null) = JSONObject(call(network, route, body))
 
-    private suspend fun call(network: Network?, route: String, body: JSONObject? = null): String =
+    private suspend fun exchange(network: Network?, route: String, body: JSONObject?, session: String?): String =
         withContext(Dispatchers.IO) {
             val url = origin.resolve("/api/agents/v1/$route").toURL()
             val connection = (if (network == null) url.openConnection() else network.openConnection(url)) as HttpURLConnection
@@ -171,6 +215,7 @@ internal class AgentApi(private val origin: URI) {
                 connection.connectTimeout = 3_000
                 connection.readTimeout = 10_000
                 connection.instanceFollowRedirects = false
+                if (session != null) connection.setRequestProperty("Authorization", "Bearer $session")
                 if (body != null) {
                     connection.requestMethod = "POST"
                     connection.doOutput = true
@@ -179,14 +224,14 @@ internal class AgentApi(private val origin: URI) {
                 }
                 val status = connection.responseCode
                 if (status !in 200..299) {
-                    // The gateway answers without a text when the phone comes from outside the VPN.
+                    // The gateway answers without a text when the phone is neither at home nor on the VPN.
                     val reason = connection.errorStream?.bufferedReader()?.use { it.readText() }
                         ?.let { runCatching { JSONObject(it).getString("error") }.getOrNull() }
                     throw AgentRefused(reason ?: when (status) {
-                        404 -> "Turn on the VPN to use the agents"
+                        404 -> "The agents answer only on home Wi-Fi or over the VPN"
                         502, 503, 504 -> "The agent service on Silent is not running"
                         else -> "Silent returned HTTP $status"
-                    })
+                    }, status)
                 }
                 connection.inputStream.bufferedReader().use { it.readText() }
             } finally {
@@ -210,6 +255,9 @@ internal class AgentChat(
     var topics by mutableStateOf<List<AgentTopic>>(emptyList())
         private set
     var talk by mutableStateOf<AgentTalk?>(null)
+        private set
+    /** The code to approve on Silent, while this phone is not approved. */
+    var approval by mutableStateOf<String?>(null)
         private set
     /** Why the last refresh failed. */
     var offline by mutableStateOf<String?>(null)
@@ -244,6 +292,7 @@ internal class AgentChat(
             val working = found?.messages?.lastOrNull()?.active == true
             if (!working || !before) {
                 val list = api.topics(network())
+                approval = null
                 topics = list
                 read.start(list)
                 if (found != null && !working && openId == id) list.find { it.id == id }?.let { read.mark(it, list) }
@@ -259,6 +308,11 @@ internal class AgentChat(
             }
             offline = null
             return 1_000
+        } catch (error: NotApproved) {
+            approval = error.code
+            if (chatting) close()
+            offline = null
+            return 4_000
         } catch (error: IOException) {
             offline = (error as? AgentRefused)?.message ?: "Silent is not reachable"
         } catch (_: JSONException) {
@@ -312,7 +366,7 @@ internal class AgentChat(
             try {
                 request()
             } catch (error: IOException) {
-                refused = (error as? AgentRefused)?.message ?: "No answer from Silent. Look in the list of chats before sending it again."
+                refused = (error as? AgentRefused ?: error as? NotApproved)?.message ?: "No answer from Silent. Look in the list of chats before sending it again."
             } catch (_: JSONException) {
                 refused = "Silent sent an unexpected answer"
             } finally {

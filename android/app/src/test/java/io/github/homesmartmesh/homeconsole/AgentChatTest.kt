@@ -44,6 +44,13 @@ class AgentChatTest {
     }
 
     @Test
+    fun theCodeOfAPhoneIsTheOneSilentComputes() {
+        // The first 60 bits of the SHA-256 in base32, as in devices.py of agent-runner.
+        assertEquals("XJ4B-NP4P-AHH6", deviceCode("abc".encodeToByteArray()))
+        assertEquals("LDJJ-IWNS-CMFC", deviceCode(ByteArray(91) { it.toByte() }))
+    }
+
+    @Test
     fun windowsAreNamedByTheirLength() {
         assertEquals(listOf("5 h", "7 days", "90 min", "Limit"), listOf(300, 10_080, 90, 0).map(::windowName))
     }

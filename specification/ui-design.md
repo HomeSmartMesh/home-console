@@ -123,6 +123,7 @@ There is one switch, `HomeSwitch`, used for every on/off item: room lights, ligh
 ## Agents chat
 
 - The tab opens on a landing page: what is left of both subscriptions, then the chats under **Working now**, **Ready to read** and **Earlier**, and one **New chat** button at the bottom. A working chat shows its current step. There are no preset actions.
+- While the phone is not approved, the tab shows its code, the command for Silent and a turning mark instead. It gives way by itself after the approval.
 - A chat fills the whole window, without the tabs and the bottom row. The back arrow at the top left and Android's back both return to the landing page. A job continues meanwhile, and an unsent text is kept.
 - The message box is a rounded card at the bottom with one round button, **Send** or **Stop**. A new chat has the agent choice in it, which opens a sheet with the models and limits.
 - Questions are `Tint` bubbles on the right. Answers are plain text on the screen, below one `Muted` line with the time and the steps that expands.

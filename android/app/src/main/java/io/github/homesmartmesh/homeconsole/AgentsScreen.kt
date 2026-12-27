@@ -2,6 +2,7 @@ package io.github.homesmartmesh.homeconsole
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -91,7 +92,9 @@ private val BubbleShape = RoundedCornerShape(18.dp)
 internal fun AgentsScreen(chat: AgentChat, now: Long, modifier: Modifier = Modifier) {
     val landing = rememberLazyListState()
     BackHandler(enabled = chat.chatting) { chat.close() }
-    if (chat.chatting) ChatPage(chat, now, modifier) else LandingPage(chat, now, landing, modifier)
+    val code = chat.approval
+    if (code != null) ApprovalPage(code, modifier)
+    else if (chat.chatting) ChatPage(chat, now, modifier) else LandingPage(chat, now, landing, modifier)
 }
 
 @Composable
@@ -108,6 +111,34 @@ private fun OfflineNote(chat: AgentChat) {
         Text(it, Modifier.fillMaxWidth().background(HomeColors.WarningTint, InsetShape).padding(CardPadding), color = HomeColors.Warning)
     }
 }
+
+/** The phone waits until the owner approves its key on Silent. The page checks by itself and then gives way. */
+@Composable
+private fun ApprovalPage(code: String, modifier: Modifier) {
+    val command = "agent device approve $code"
+    val context = LocalContext.current
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ScreenMargin, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Approve this phone", style = MaterialTheme.typography.headlineSmall)
+        Text("The agents have full access to Silent, so only approved phones may use them. This phone has made its own key, which can't be copied to another one.")
+        HomeCard {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Code of this phone", color = HomeColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                SelectionContainer { Text(code, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace) }
+            }
+        }
+        Text("Run this on Silent, over SSH:")
+        ExpandedInset { SelectionContainer { Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) } }
+        TextButton(onClick = { copy(context, command) }) { Text("Copy the command") }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Working()
+            Text("Waiting for your approval", color = HomeColors.Muted)
+        }
+    }
+}
+
+private fun copy(context: Context, text: String) =
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Home App", text))
 
 // Landing page
 
@@ -339,7 +370,7 @@ private fun Answer(message: AgentMessage, now: Long) {
         if (message.answer.isNotBlank()) {
             val context = LocalContext.current
             IconAction(CopyIcon, "Copy answer", Modifier.offset(x = (-12).dp), HomeColors.Muted) {
-                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Answer", message.answer))
+                copy(context, message.answer)
             }
         }
     }

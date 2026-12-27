@@ -10,11 +10,10 @@ An Agents tab in the Home App to talk with Claude Code and Codex on Silent. The 
 
 - Auto picks an agent by what is left of each subscription, only when a conversation starts. The conversation then stays with that agent. The picker shows the models and the limits.
 - Conversations do not influence each other, and the agents get no list of past ones.
-- No keys in the app yet, because the owner is the only user.
 - Design, chosen from [three drawings](https://claude.ai/artifact/2xbNJTueskiDL9q8uabLHG): a quiet chat over the full window, with a landing page of usage, working and finished chats before it. It is for casual checks and chat, not for many jobs at once, so the button says "New chat".
 - No preset actions on the page. Other parts of the app may later get their own buttons that ask the agents behind the scenes.
-- Keys come after this page. Each phone makes its own key in its secure hardware, the owner approves it on Silent, and the VPN is then no longer needed at home.
-- Until then only VPN addresses reach the agents, since they have full access to Silent. On home Wi-Fi the VPN must be on as well.
+- Each phone has its own key from its secure hardware and a role, and only admin may use the agents. This covers the Agents tab only. The rest of the app and SSH stay as they are.
+- Approved phones need no VPN at home. From outside the VPN stays, so nothing is open to the internet.
 
 ## Next steps, in this order
 
@@ -27,4 +26,5 @@ An Agents tab in the Home App to talk with Claude Code and Codex on Silent. The 
 ## Exit checks
 
 - On the S24+ with the VPN on: ask, follow up, stop a job, go back to the landing page during a job, leave the app and find the answer under Ready to read.
-- Without the VPN, the tab says to turn it on.
+- At home without the VPN: approve the phone and chat.
+- After the approval, remove the gateway key that lets app versions before 0.16.0 in over the VPN.

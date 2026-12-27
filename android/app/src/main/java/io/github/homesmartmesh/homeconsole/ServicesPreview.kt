@@ -50,6 +50,7 @@ internal fun ServicesPreview(model: DashboardModel) {
             diagnostics?.observedAt == null && online == true -> Text("Collecting service metrics…")
         }
         ServiceDetails(diagnostics, model.now, online, current)
+        Text("Home App ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}", color = HomeColors.Muted)
         if (!fixture) {
             Text("Open on Silent", style = MaterialTheme.typography.titleMedium)
             Surface(color = HomeColors.Card, shape = CardShape, shadowElevation = 1.dp) {

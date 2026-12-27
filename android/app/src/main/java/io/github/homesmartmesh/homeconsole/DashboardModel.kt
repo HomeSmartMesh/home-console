@@ -3,6 +3,7 @@ package io.github.homesmartmesh.homeconsole
 import android.app.Application
 import android.content.Context
 import android.net.Network
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +32,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
     private var activeNetwork: Network? = null
     private val agentSettings = application.getSharedPreferences("agents", Context.MODE_PRIVATE)
     val agents = AgentChat(
-        AgentApi(api.origin), viewModelScope,
+        AgentApi(api.origin, PhoneKey, "${Build.MANUFACTURER} ${Build.MODEL}"), viewModelScope,
         ReadChats(agentSettings.getString("read", null)) { agentSettings.edit().putString("read", it).apply() },
     ) { activeNetwork }
     var showingAgents by mutableStateOf(false)
