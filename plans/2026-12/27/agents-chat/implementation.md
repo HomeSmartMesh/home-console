@@ -6,7 +6,7 @@ Status: Open
 - `ReadChats` keeps on the phone which answers were opened. Chats from before the first start count as read.
 - The tab bar has five tabs. Their labels use their own layout, since the margins of the stock one leave no room on a phone.
 - `DeviceKey.kt` makes the key and the code, `AgentApi` signs in. The version is in the bottom row and on the Services page.
-- The gateway on Silent serves `/api/agents/v1/` to the home subnet and the VPN, and the agent service checks the phone. Until the first phone is approved, VPN addresses without a key still get in for older app versions. See `home-api/README.md` in Home Automation.
+- The gateway on Silent serves `/api/agents/v1/` to the home subnet and the VPN, and the agent service checks the phone. See `home-api/README.md` in Home Automation.
 
 ## Checks
 
@@ -22,4 +22,5 @@ Status: Open
 | Device keys on Silent | On 2026-12-27 through the live gateway with a temporary key: 401 without a key, 200 after approval and sign-in, 401 right after removal |
 | App sign-in, for 0.16.0 | 39 unit tests passed on 2026-12-27 on Silent. A temporary test with a stand-in key and the real service code went through waiting, approval, chat, removal and a new approval, and drew the screens at font scales 1.0 and 1.3 |
 | Release | 0.16.0 (46) built on Silent at `06c3e96` and uploaded as `HomeApp.apk` on 2026-12-27, replacing 0.15.0. APK SHA-256 `8f35aadf07699567d710da8b9a1688223c8f2fb447249dafa11dcb8d0ffe671b`, same signer |
-| Phone, 0.16.0 | Waiting for the owner. The key in the secure hardware can only be tried on a real phone |
+| Phone, 0.16.0 | Approved by the owner on 2026-12-27, "it works" |
+| Way in without a key | Closed on 2026-12-27. 401 without a key from the VPN and from home |

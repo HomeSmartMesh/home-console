@@ -27,4 +27,4 @@ An Agents tab in the Home App to talk with Claude Code and Codex on Silent. The 
 
 - On the S24+ with the VPN on: ask, follow up, stop a job, go back to the landing page during a job, leave the app and find the answer under Ready to read.
 - At home without the VPN: approve the phone and chat.
-- After the approval, remove the gateway key that lets app versions before 0.16.0 in over the VPN.
+- Without a key, Silent refuses the agents at home and over the VPN.
