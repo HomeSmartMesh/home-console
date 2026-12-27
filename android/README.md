@@ -25,7 +25,7 @@ Since 2026-12-24, release builds are made on the home server silent, not on a Wi
 UPLOAD=no ~/android/build-home-console.sh
 ```
 
-This runs the unit tests and builds the signed release APK. A first build took 13 minutes. Without `UPLOAD=no`, the script also uploads `HomeApp-<version>.apk` to the owner's private Google Drive folder `Projects/home-automation/home-app`, where older versions are kept.
+This runs the unit tests and builds the signed release APK. A first build took 13 minutes. Without `UPLOAD=no`, the script also uploads the build as `HomeApp.apk` to the owner's private Google Drive folder `Projects/home-automation/home-app`. Since 0.14.0 every upload replaces that one file. The files of older versions beside it, up to `HomeApp-0.13.0.apk`, stay untouched.
 
 - **The signing key is `~/.android/debug.keystore` on silent.** Never create it again and never commit it. The app updates in place only when it is signed with the same key. Its certificate SHA-256 is `43b052d6…0a03`. Builds up to 0.12.0 had another key.
 - **Improvements accumulate.** The owner says when a new version is deployed. Until then, build with `UPLOAD=no` and leave the version unchanged.
