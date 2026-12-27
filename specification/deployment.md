@@ -11,6 +11,22 @@ As of 2026-12-27. The sections below are the record of the first integration on 
 | Agents | `agent-runner.service` on Silent, from [agent-runner](https://github.com/VectorMind/agent-runner). Only approved phones |
 | Gateway | `home-api-gateway.service` on Silent, Caddy at `https://10.0.0.91:8443`, for the home network and the VPN |
 
+### Where things are
+
+Paths are on Silent, reached with `ssh silent` from home or over the VPN.
+
+| What | Where |
+| --- | --- |
+| App checkout used for builds | `~/android/home-console` |
+| Build and upload scripts, build log | `~/android/build-home-console.sh`, `~/android/upload-home-console.sh`, `~/android/build.log`. Not in git yet |
+| JDK, Android SDK, public CA resources | `~/android/jdk`, `~/android/sdk`, `~/android/home-console-res` |
+| Uploaded APK | `HomeApp.apk` in the owner's Google Drive, `Projects/home-automation/home-app` |
+| Home API | `home-api/` in [Home Automation](https://github.com/HomeSmartMesh/home-automation). The live checkout is `~/raspi` |
+| Agent service | `~/apps/agent-runner`, the only checkout. The repository is private, and its [api.md](https://github.com/VectorMind/agent-runner/blob/main/api.md) is the contract. The app uses sign-in, chats, messages, status and `devices/push` |
+| APK signing key | `~/.android/debug.keystore`, secret |
+| Firebase key for sending | `~/apps/agent-runner/private/firebase-key.json`, secret |
+| Firebase file of the app | `~/android/home-console/android/app/google-services.json`, ignored by git |
+
 ## First integration
 
 Integration baseline verified 2026-12-09.

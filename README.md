@@ -7,9 +7,10 @@ Home Console, shown as Home App on the phone, is an Android app for everyday act
 - [Build, sign and upload](android/README.md)
 - [Open plans](plans/open.md)
 - [Workspace and service map](specification/project.yaml)
+- [Where code, builds and keys are on Silent](specification/deployment.md#where-things-are)
 - [Central electronics context and device specs](https://github.com/VectorMind/electro-context)
 - [Home automation backend](https://github.com/HomeSmartMesh/home-automation)
 
-The app is in daily use on the owner's phone. [Next steps](plans/2026-12/27/app-next/plan.md)
+The app is in daily use on the owner's phone. [Open topics](plans/2026-12/27/app-next/plan.md)
 
 See the [shared specification and deployment record](specification/README.md) for cross-repo ownership and pinned revisions.
