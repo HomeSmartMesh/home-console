@@ -1,4 +1,6 @@
-Status: Open
+Status: Closed
+
+Replaced on 2026-12-28 by [Reach Silent without starting the VPN](../../28/built-in-vpn/plan.md), whose exit checks include the connections that weren't confirmed here.
 
 # Implementation
 

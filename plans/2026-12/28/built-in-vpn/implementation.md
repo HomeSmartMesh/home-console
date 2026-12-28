@@ -21,4 +21,5 @@ Status: Open
 | Look of the card | Not seen as an image. Maven Central refused the drawing library with too many requests |
 | Release | 0.21.0 (53) built on Silent at `24d45b8` on 2026-12-28, with both test sets passed. Published on Silent and uploaded as `HomeApp.apk`, SHA-256 `540355910e3fd92def280cc63ee998bb518d4fd9ed7aa5c0a2e11648838d0c46`, same signer. The APK grew from 26.4 to 33.2 MB |
 | Phone, built-in connection | Works with the real profile and router. On 2026-12-28 the owner reported Silent online in 0.21.0 with Android's VPN off, and About showed "Built-in connection". The network the phone was on wasn't named |
-| Phone, still open | Switching to Android's VPN and back, home Wi-Fi without a VPN, a foreign Wi-Fi, and an app update over mobile data |
+| Phone, Android's VPN | With WireGuard on, About showed Android's VPN, reported by the owner on 2026-12-28 |
+| Phone, still open | Back to the built-in connection after switching WireGuard off, home Wi-Fi without a VPN, a foreign Wi-Fi, and an app update over mobile data |

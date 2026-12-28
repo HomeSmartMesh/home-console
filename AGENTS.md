@@ -1,6 +1,6 @@
 # Home Console agent entry point
 
-Read [WORKFLOW.md](specification/WORKFLOW.md), [project.yaml](specification/project.yaml), and [spec.md](specification/spec.md), then pick up active work from [plans/open.md](plans/open.md).
+Read [WORKFLOW.md](specification/WORKFLOW.md), [project.yaml](specification/project.yaml), and [spec.md](specification/spec.md), then pick up active work from [plans/open.md](plans/open.md). The state of the app and the next topic are in [Open topics of the Home App](plans/2026-12/27/app-next/plan.md).
 
 Home Console owns the Android client, its user flows, and its expectations of backend interfaces. [Electro Context](https://github.com/VectorMind/electro-context) is the central index for firmware, devices, and cross-component integration. Home Automation, the deployed web apps, and device projects own their implementations. Follow the owning repository's instructions before changing an interface and link the two plans when a change crosses repositories.
 

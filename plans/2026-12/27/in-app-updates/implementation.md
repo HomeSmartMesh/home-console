@@ -23,7 +23,9 @@ Status: Open
 
 ## Still to do
 
-- The owner installs 0.19.0 from Drive. 0.19.1 has no other change and is only on Silent, so the banner appears and leads to the first update from inside the app. Android's own window can only be tried on the phone.
+- The first update from inside the app worked: the phone showed 0.19.1 on 2026-12-28, which was only on Silent.
+- On 2026-12-28 the owner opened a notification of the agents on the phone with 0.21.0 and reported all good, so the phone's approval outlived the updates.
+- A cancelled update that is started again hasn't been tried.
 
 ## Known for later
 

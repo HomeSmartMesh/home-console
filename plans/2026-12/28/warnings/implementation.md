@@ -15,5 +15,5 @@ Status: Open
 
 ## Still to do
 
-- The owner updates and sees the dot. Two warnings are unread for that: the bathroom switch battery and the waiting restart of the server.
+- The phone has this since 0.21.0, installed on 2026-12-28. The owner hasn't said yet whether the dot appeared. Two warnings are unread for that: the bathroom switch battery and the waiting restart of the server.
 - No real warning has gone through the new path to the phone yet.
