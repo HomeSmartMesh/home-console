@@ -126,11 +126,13 @@ There is one switch, `HomeSwitch`, used for every on/off item: room lights, ligh
 - Unread warnings put the same 6 dp `Accent` dot after **Health**. Health then opens on **Devices**, **Warnings**, and showing the list there marks them as read for all phones. New ones keep a dot in the list until it is left. Warnings that are gone are grey.
 - A newer app version is a `Tint` banner above the row with **Update** and **Hide**. After Hide, a 6 dp `Accent` dot follows **About**.
 
+- **About** has the card **Connection away from home** with **Add profile** or **Remove profile**, and the row **Way to Silent**: Home network, Android’s VPN or Built-in connection.
+
 ## Agents chat
 
 - The tab opens on a landing page: what is left of both subscriptions, then the chats under **Working now**, **Ready to read** and **Earlier**, and one **New chat** button at the bottom. A working chat shows its current step. There are no preset actions.
 - While the phone is not approved, the tab shows its code, the command for Silent and a turning mark instead. It gives way by itself after the approval.
-- Without a way to Silent, the page and an open chat say to connect to home Wi-Fi or the VPN.
+- Without a way to Silent, the page and an open chat say why, for example to connect to home Wi-Fi or VPN.
 - A chat fills the whole window, without the tabs and the bottom row. The back arrow at the top left and Android's back both return to the landing page. A job continues meanwhile, and an unsent text is kept.
 - The message box is a rounded card at the bottom with one round button, **Send** or **Stop**. A new chat has the agent choice in it, which opens a sheet with the models and limits.
 - Questions are `Tint` bubbles on the right. Answers are plain text on the screen, below one `Muted` line with the time and the steps that expands.

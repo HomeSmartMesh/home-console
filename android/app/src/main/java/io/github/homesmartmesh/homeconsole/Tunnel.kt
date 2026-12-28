@@ -311,7 +311,7 @@ internal object BuiltInTunnel {
         }
     }
 
-    suspend fun stop() = lock.withLock { halt() }
+    suspend fun stop() = withContext(Dispatchers.IO) { lock.withLock { halt() } }
 
     private fun halt() {
         care?.cancel()

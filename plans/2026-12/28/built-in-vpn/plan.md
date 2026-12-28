@@ -1,6 +1,6 @@
 # Reach Silent from anywhere without starting the VPN
 
-Opened 2026-12-28 at the owner's request, taken from the [open topics of the Home App](../../27/app-next/plan.md). It is a proposal until the owner says go. [Implementation and checks](implementation.md)
+Opened 2026-12-28 at the owner's request, taken from the [open topics of the Home App](../../27/app-next/plan.md). The owner said go the same day. [Implementation and checks](implementation.md)
 
 ## Outcome
 
@@ -12,6 +12,7 @@ The Home App shows and controls the home from any connection. The owner doesn't 
 - **The official WireGuard library for Android doesn't fit.** Its `GoBackend` always starts Android's `VpnService`, so it takes the phone's only VPN slot, like the WireGuard app does.
 - **`wireguard-go`, from the same project, fits.** Its `netstack` package runs the tunnel and a small TCP stack inside one process. It needs no `VpnService`, no VPN permission and no slot, and carries only what the app sends into it.
 - **Such a tunnel is ordinary UDP traffic for Android.** By design it can also run while another VPN is on. Not tried on the phone.
+- **One profile can serve both, in turn.** In a test, each new connection with the same key took over within 0.3 seconds. When both were used at once, the one that lost got no answer.
 - **Knowing that a VPN is on isn't enough.** `homeNetwork` accepts a VPN with a default route as a way home, which also matches a commercial VPN. It also accepts any Wi-Fi, so on a foreign Wi-Fi the app tries Silent there and fails. The app has to ask Silent itself.
 
 ## How it would work
@@ -20,8 +21,8 @@ The app picks the way in this order, and again whenever Android's connections ch
 
 | Situation | Way to Silent |
 | --- | --- |
-| Android's VPN is on and Silent answers through it | Android's VPN |
-| Android's VPN is on and Silent doesn't answer | None. The app says that another VPN is on |
+| Android's VPN is on and routes to Silent's address | Android's VPN. The app says so when Silent doesn't answer |
+| Android's VPN is on without that route, no Wi-Fi | None. The app says that another VPN is on |
 | Wi-Fi or Ethernet, and Silent answers directly | Direct, as at home today |
 | Wi-Fi or Ethernet, and Silent doesn't answer within about a second | Built-in connection |
 | Mobile data only | Built-in connection, at once |
@@ -35,15 +36,16 @@ An answer only counts when it has Silent's own certificate, so another device wi
 
 ## The profile
 
-- The phone gets **a second profile of its own** in the router, for example "Home App". One WireGuard key used from two places at once makes both connections drop.
-- About gets **Connection away from home** with **Add profile**. It reads the router's file. The app keeps it encrypted with a key from Android's Keystore and leaves it out of backups.
+- **The app uses the phone's existing profile**, as the owner decided on 2026-12-28. The router has only one level of access, so a second profile would not limit anything. A profile of its own stays possible later.
+- The profile must not be in use on another device at the same time, such as the PC. Then one of the two gets no answers.
+- About gets **Connection away from home** with **Add profile**. It reads the ZIP file that the WireGuard app exports, or a single profile. The app keeps it encrypted with a key from Android's Keystore and leaves it out of backups.
 - The profile is never in the repository, the APK or a chat. The app uses its addresses and keys, and ignores its routes and DNS.
 - A lost phone is locked out by deleting its profile in the router.
 
 ## Limits
 
-- Other apps on the phone could reach Silent's gateway through the loopback proxy while the Home App is open. They can do the same today at home or with the WireGuard app on. The proxy asks for a random password if Android's HTTP client allows it.
-- The APK grows by a few MB. Measure it in step 1.
+- Other apps on the phone could reach Silent's gateway through the loopback proxy while the Home App is open. They can do the same today at home or with the WireGuard app on. The proxy asks for a random password.
+- The library adds 6.8 MB before compression.
 - Web pages opened from Services run in the browser and still need Android's VPN.
 - SSH and other apps still need the WireGuard app.
 
@@ -56,13 +58,12 @@ An answer only counts when it has Silent's own certificate, so another device wi
 
 ## Decisions for the owner
 
-- Go for step 1, which downloads Go from go.dev and the NDK from Google onto Silent.
 - When another VPN is on that doesn't lead home, the first version stays off, as the owner asked. The built-in connection could probably be used there too. Decide after it has been tried.
 
 ## Exit checks
 
 - Unit tests and the release build pass, and the build still works without the Go library's tools on a new computer.
 - On the S24+ with the WireGuard app off: Silent online on mobile data and on a foreign Wi-Fi.
-- With the WireGuard app on: the built-in connection stays off.
+- With the WireGuard app on: the built-in connection stays off, also right after switching it on or off.
 - At home without a VPN: direct, as fast as before.
 - Changing between these recovers without restarting the app, and an app update downloads completely over mobile data.

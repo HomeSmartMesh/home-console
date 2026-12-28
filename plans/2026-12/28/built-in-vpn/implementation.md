@@ -2,7 +2,10 @@ Status: Open
 
 # Implementation
 
-Nothing is built yet.
+- [android/tunnel](../../../../android/tunnel) is the Go library with the tunnel, its proxy and its tests.
+- `HomeWays.kt` replaces `LanNetworks.kt` and chooses the way. `HomeApi`, `AgentApi` and `AppUpdate` open their connections through it. The watch relay uses the same choice.
+- `Tunnel.kt` reads and keeps the profile and runs the library. `TunnelCard.kt` is the card on About.
+- Without a profile nothing changes for the app.
 
 ## Checks
 
@@ -10,5 +13,10 @@ Nothing is built yet.
 | --- | --- |
 | Where the WireGuard server runs | The router, on 2026-12-28. A trace from a PC on the VPN reaches Silent one hop after the server. From Silent, the path to the VPN subnet narrows to WireGuard's packet size at the router. The router's page names the Speedport Smart 4 |
 | `GoBackend` of the official Android library | Read on 2026-12-28. It starts `VpnService` for every tunnel |
-| `wireguard-go` | `tun/netstack` offers TCP without a system interface. Its Linux-only socket code is left out on Android. Read on 2026-12-28, not run |
-| Tools | Neither Go nor the NDK is on Silent or the PC |
+| Library on Silent, against a WireGuard server inside the test | 7 tests passed on 2026-12-28: first answer after 50 ms, 8 MB both ways, password, no other target, new address of the home, one profile in turn, stop |
+| One profile used twice at once | The connection that lost had no answer for 12 seconds, the other went on |
+| Password with Android's HTTP client | OkHttp 2.7.5, whose code Android's client is based on, got through the proxy to a test server with TLS on 2026-12-28. The password doesn't reach the server |
+| Tools on Silent | Go 1.27.5 and NDK r30, both checksums matched |
+| App on Silent | 53 unit tests passed on 2026-12-28, 8 of them new, for the choice of the way and the profile file |
+| Look of the card | Not seen as an image. Maven Central refused the drawing library with too many requests |
+| Phone | Open. The real profile, the router and the switching can only be tried there |
