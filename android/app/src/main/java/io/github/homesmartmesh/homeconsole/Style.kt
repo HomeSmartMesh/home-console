@@ -151,6 +151,11 @@ internal fun ExpandChevron(expanded: Boolean, modifier: Modifier = Modifier, lab
     }
 }
 
+/** Something new that nobody has opened yet. */
+@Composable
+internal fun NewsDot(description: String) = Box(Modifier.padding(start = 5.dp).size(6.dp)
+    .background(HomeColors.Accent, CircleShape).semantics { contentDescription = description })
+
 /** Freshness dot placed right after the item it describes: green fresh, grey stale or unknown. */
 @Composable
 internal fun FreshDot(fresh: Boolean, description: String? = null, modifier: Modifier = Modifier) {

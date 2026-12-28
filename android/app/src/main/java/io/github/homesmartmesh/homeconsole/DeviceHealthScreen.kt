@@ -207,9 +207,13 @@ private enum class HealthTab(val label: String) {
 
 @Composable
 internal fun DeviceHealthScreen(model: DashboardModel) {
-    var chosen by rememberSaveable { mutableStateOf(HealthTab.Attention) }
-    // Silent lists no sensor while window detection is turned off.
-    val tabs = HealthTab.entries.filter { it != HealthTab.Warnings || model.warnings?.sensors?.isNotEmpty() == true }
+    val unread = (model.unreadWarnings ?: 0) > 0
+    // Unread warnings are what the dot on Health leads to.
+    var chosen by rememberSaveable { mutableStateOf(if (unread) HealthTab.Warnings else HealthTab.Attention) }
+    // An older Home API has no list of warnings, and lists no sensor while window detection is turned off.
+    val tabs = HealthTab.entries.filter {
+        it != HealthTab.Warnings || model.unreadWarnings != null || model.warnings?.sensors?.isNotEmpty() == true
+    }
     val tab = chosen.takeIf { it in tabs } ?: HealthTab.Attention
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -219,11 +223,16 @@ internal fun DeviceHealthScreen(model: DashboardModel) {
                 onClick = { chosen = item },
                 shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
                 icon = {},
-            ) { Text(item.label, maxLines = 1) }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(item.label, maxLines = 1)
+                    if (item == HealthTab.Warnings && unread) NewsDot("Unread warnings")
+                }
+            }
         }
     }
     if (tab == HealthTab.Warnings) {
-        WarningsList(model.warnings, model.warningsUnavailable, model.now)
+        WarningsList(model.warnings, model.warningsUnavailable, model.now, model::readWarnings)
         return
     }
     val snapshot = model.deviceHealth

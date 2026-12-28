@@ -202,8 +202,13 @@ private fun HomeTab(label: String, path: String, selected: Boolean, select: () -
 }
 
 @Composable
-private fun HealthPart(label: String, selected: Boolean, select: () -> Unit) =
-    Tab(selected = selected, onClick = select, unselectedContentColor = Muted, text = { Text(label, maxLines = 1) })
+private fun HealthPart(label: String, selected: Boolean, unread: Boolean = false, select: () -> Unit) =
+    Tab(selected = selected, onClick = select, unselectedContentColor = Muted, text = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, maxLines = 1)
+            if (unread) NewsDot("Unread warnings")
+        }
+    })
 
 @Composable
 private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, onEnable: () -> Unit) {
@@ -257,6 +262,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
         else -> socketsScroll
     }
 
+    val unread = (model.unreadWarnings ?: 0) > 0
     BackHandler(enabled = toolsScreen != null) { toolsScreen = null }
     Surface(Modifier.fillMaxSize(), color = Screen, contentColor = Ink) {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
@@ -275,7 +281,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                     }
                     if (toolsScreen == "Health") {
                         PrimaryTabRow(selectedTabIndex = if (healthBatteries) 1 else 0, containerColor = Screen) {
-                            HealthPart("Devices", !healthBatteries) { healthBatteries = false }
+                            HealthPart("Devices", !healthBatteries, unread) { healthBatteries = false }
                             HealthPart("Batteries", healthBatteries) { healthBatteries = true }
                         }
                     }
@@ -323,12 +329,17 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                 ) {
                     ServerStatus(model, allowed, Modifier.weight(1f))
                     if (toolsScreen == null) {
-                        TextButton(onClick = { toolsScreen = "Health" }) { Text("Health") }
+                        TextButton(onClick = {
+                            if (unread) healthBatteries = false
+                            toolsScreen = "Health"
+                        }) {
+                            Text("Health")
+                            if (unread) NewsDot("Unread warnings")
+                        }
                         TextButton(onClick = { toolsScreen = "Services" }) { Text("Services") }
                         TextButton(onClick = { toolsScreen = "About" }) {
                             Text("About")
-                            if (model.update.dot) Box(Modifier.padding(start = 5.dp).size(6.dp).background(HomeColors.Accent, CircleShape)
-                                .semantics { contentDescription = "Update available" })
+                            if (model.update.dot) NewsDot("Update available")
                         }
                     }
                 }

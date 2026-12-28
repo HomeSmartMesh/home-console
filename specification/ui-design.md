@@ -123,6 +123,7 @@ There is one switch, `HomeSwitch`, used for every on/off item: room lights, ligh
 ## Bottom row
 
 - The bottom row holds the status of Silent and the version, then **Health**, **Services** and **About**. Health has two tabs, **Devices** and **Batteries**.
+- Unread warnings put the same 6 dp `Accent` dot after **Health**. Health then opens on **Devices**, **Warnings**, and showing the list there marks them as read for all phones. New ones keep a dot in the list until it is left. Warnings that are gone are grey.
 - A newer app version is a `Tint` banner above the row with **Update** and **Hide**. After Hide, a 6 dp `Accent` dot follows **About**.
 
 ## Agents chat

@@ -7,6 +7,7 @@ import java.net.URI
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class Reading<T>(
@@ -175,6 +176,8 @@ internal data class DashboardSnapshot(
     val roomContacts: Map<String, List<WindowContact>> = emptyMap(),
     /** The newest app that Silent offers. */
     val app: AppRelease? = null,
+    /** Warnings that nobody has opened yet. Null when Silent keeps no list of them. */
+    val unreadWarnings: Int? = null,
 ) {
     val roomApertures: Map<String, ApertureStatus> = roomContacts.mapValues { apertureStatus(it.value) }
 }
@@ -235,6 +238,7 @@ internal class HomeApi(url: String) {
         }
         return DashboardSnapshot(
             app = snapshot.optJSONObject("app")?.let { runCatching { appRelease(it) }.getOrNull() },
+            unreadWarnings = (snapshot.opt("unreadWarnings") as? Number)?.toInt(),
             rooms = rooms,
             outlets = outlets,
             brokerConnected = snapshot.opt("brokerConnected") as? Boolean,
@@ -420,6 +424,10 @@ internal class HomeApi(url: String) {
 
     suspend fun warnings(network: Network?): HomeWarnings = HomeWarnings.parse(request(network, "warnings"))
 
+    suspend fun readWarnings(network: Network?, ids: List<Long>) {
+        request(network, "warnings/read", JSONObject().put("ids", JSONArray(ids)))
+    }
+
     suspend fun deviceHealth(network: Network?): DeviceHealthSnapshot {
         val result = request(network, "device-health")
         return DeviceHealthSnapshot(result.getString("bridge"), result.epochOrNull("parentMapAt"),
@@ -478,6 +486,7 @@ internal class HomeApi(url: String) {
                     voltage = item.reading("voltageV") { getDouble("value") },
                     lastSeen = item.epochOrNull("lastSeenAt"),
                     fresh = item.getBoolean("fresh"),
+                    attention = if (item.has("attention")) !item.isNull("attention") else null,
                     changes = item.objects("changes").map { change ->
                         val evidence = change.optJSONObject("evidence")
                         BatteryChange(

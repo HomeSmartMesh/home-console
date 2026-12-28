@@ -75,12 +75,14 @@ internal data class BatteryDevice(
     val voltage: Reading<Double>,
     val lastSeen: Long?,
     val fresh: Boolean,
+    /** What Silent decided, which also makes the warning. Null from an older Home API. */
+    val attention: Boolean? = null,
     val changes: List<BatteryChange> = emptyList(),
 ) {
     val key get() = "$transport/$id"
     val lastChange get() = changes.firstOrNull { it.status == "recorded" }
-    val needsAttention get() = !fresh || percent.value?.let { it <= 20 } == true ||
-        (percent.value == null && voltage.value == null)
+    val needsAttention get() = attention ?: (!fresh || percent.value?.let { it <= 20 } == true ||
+        (percent.value == null && voltage.value == null))
     val cellLabel get() = when {
         cell == null -> "Check battery compartment"
         cellCount == null -> cell

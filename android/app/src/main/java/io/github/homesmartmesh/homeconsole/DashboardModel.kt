@@ -88,6 +88,8 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
         private set
     var joinError by mutableStateOf(false)
         private set
+    /** Null when Silent keeps no list of warnings. */
+    val unreadWarnings: Int? get() = snapshot?.unreadWarnings
     var warnings by mutableStateOf<HomeWarnings?>(null)
         private set
     var warningsUnavailable by mutableStateOf(false)
@@ -185,7 +187,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
             }
         }
         launch {
-            snapshotFlow { showingDeviceHealth && current }.collectLatest { visible ->
+            snapshotFlow { (showingDeviceHealth && current) to unreadWarnings }.collectLatest { (visible, _) ->
                 if (!visible) return@collectLatest
                 while (true) {
                     val result = try {
@@ -197,7 +199,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
                     }
                     currentCoroutineContext().ensureActive()
                     warningsUnavailable = result?.available != true
-                    if (result != null && (result.available || warnings == null)) warnings = result
+                    if (result != null) warnings = result.keepingWindows(warnings)
                     delay(60_000)
                 }
             }
@@ -227,6 +229,21 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
             refreshState(network)
             delay(12_000)
         }
+    }
+
+    /** Returns whether Silent knows that these were read. */
+    suspend fun readWarnings(ids: List<Long>): Boolean {
+        val network = activeNetwork
+        if (!current) return false
+        try {
+            api.readWarnings(network, ids)
+        } catch (_: IOException) {
+            return false
+        } catch (_: JSONException) {
+            return false
+        }
+        refreshState(network)
+        return true
     }
 
     fun startParentScan() {
