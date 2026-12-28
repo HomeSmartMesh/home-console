@@ -34,6 +34,7 @@ Today the separate WireGuard app connects the phone.
 
 ## Small things left over
 
+- Warnings of the checks on Silent, such as a low battery, are not shown while the app is open on the screen, so they can be missed. They belong to no chat, and their message has no `conversation` data. See the notifications in [agent-runner](https://github.com/VectorMind/agent-runner/blob/main/api.md).
 - `AGENTS.md` says to leave planning edits uncommitted, but its newer rule says that knowledge is on GitHub. The owner hasn't decided which one holds.
 - Three of the oldest plans describe steps that later releases replaced. The owner hasn't decided whether to close them: first rollout, shared light and heating control, and discovery.
 - The popup for the missing local network permission has never been seen on a screen. It appears when "Nearby devices" is off for the Home App.
