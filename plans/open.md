@@ -2,9 +2,10 @@
 
 | Packet | Owner | Next action |
 | --- | --- | --- |
+| [Reach Silent without starting the VPN](2026-12/28/built-in-vpn/plan.md) | Home Console | The owner says go for the first step, which installs Go and the Android NDK on Silent |
 | [Warnings that are read once](2026-12/28/warnings/plan.md) | Home Console and Home Automation | The owner updates to 0.20.0 and sees the dot on Health |
 | [Update the app from inside the app](2026-12/27/in-app-updates/plan.md) | Home Console and Home Automation | The phone shows 0.19.1, which was only on Silent, so the first update worked. Confirm the agent approval and a cancelled update, then close |
-| [Open topics of the Home App](2026-12/27/app-next/plan.md) | Home Console | The owner picks a topic: device keys for the whole app, the VPN inside the app, or agent buttons elsewhere |
+| [Open topics of the Home App](2026-12/27/app-next/plan.md) | Home Console | The owner picks a topic: device keys for the whole app, or agent buttons elsewhere |
 | [Home App over VPN and mobile data](2026-12/24/vpn-access/plan.md) | Home Console | Confirm each connection: mobile data with WireGuard, and home Wi-Fi with and without it |
 | [Open windows on the Heat tab](2026-12/18/window-heating-state/plan.md) | Home Console and Home Automation | Try Heat anyway with a real open window, and check the Tab S7+ layout |
 | [Slate style unification](2026-12/17/slate-style/plan.md) | Home Console | Check font scale 1.3 and the Tab S7+ layouts |

@@ -1,6 +1,5 @@
 package io.github.homesmartmesh.homeconsole
 
-import android.net.Network
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -121,16 +120,16 @@ internal class AgentApi(private val origin: URI, private val key: DeviceKey, pri
     private val signingIn = Mutex()
 
     /** The phone proves with a signature that it holds an approved key, and gets a session for an hour. */
-    private suspend fun signIn(network: Network?, expired: String?): String = signingIn.withLock {
+    private suspend fun signIn(way: HomeWay?, expired: String?): String = signingIn.withLock {
         session?.takeIf { it != expired }?.let { return it }
         try {
             val public = withContext(Dispatchers.IO) { key.public() }
-            val hello = JSONObject(exchange(network, "devices/hello", JSONObject()
+            val hello = JSONObject(exchange(way, "devices/hello", JSONObject()
                 .put("key", Base64.getEncoder().encodeToString(public)).put("model", model), null))
             if (!hello.getBoolean("approved")) throw NotApproved(deviceCode(public))
             val nonce = hello.getString("nonce")
             val signature = withContext(Dispatchers.IO) { key.sign("$SignInPurpose\n$nonce".encodeToByteArray()) }
-            JSONObject(exchange(network, "devices/login", JSONObject()
+            JSONObject(exchange(way, "devices/login", JSONObject()
                 .put("nonce", nonce).put("signature", Base64.getEncoder().encodeToString(signature)), null))
                 .getString("session").also { session = it }
         } catch (error: GeneralSecurityException) {
@@ -140,19 +139,19 @@ internal class AgentApi(private val origin: URI, private val key: DeviceKey, pri
         }
     }
 
-    private suspend fun call(network: Network?, route: String, body: JSONObject? = null): String {
-        val used = session ?: signIn(network, null)
+    private suspend fun call(way: HomeWay?, route: String, body: JSONObject? = null): String {
+        val used = session ?: signIn(way, null)
         return try {
-            exchange(network, route, body, used)
+            exchange(way, route, body, used)
         } catch (error: AgentRefused) {
             // A session ends after an hour and when the service restarts. Silent did nothing with a refused call.
             if (error.status != 401) throw error
-            exchange(network, route, body, signIn(network, used))
+            exchange(way, route, body, signIn(way, used))
         }
     }
 
-    suspend fun status(network: Network?): AgentStatus {
-        val result = request(network, "status")
+    suspend fun status(way: HomeWay?): AgentStatus {
+        val result = request(way, "status")
         val engines = result.getJSONObject("engines")
         return AgentStatus(result.getString("auto"), AgentNames.keys.filter(engines::has).associateWith { name ->
             val item = engines.getJSONObject(name)
@@ -169,8 +168,8 @@ internal class AgentApi(private val origin: URI, private val key: DeviceKey, pri
         })
     }
 
-    suspend fun topics(network: Network?): List<AgentTopic> {
-        val items = JSONArray(call(network, "conversations"))
+    suspend fun topics(way: HomeWay?): List<AgentTopic> {
+        val items = JSONArray(call(way, "conversations"))
         return List(items.length()) {
             val item = items.getJSONObject(it)
             AgentTopic(item.getString("id"), item.getString("title"), item.getString("engine"),
@@ -178,24 +177,24 @@ internal class AgentApi(private val origin: URI, private val key: DeviceKey, pri
         }
     }
 
-    suspend fun talk(network: Network?, id: String): AgentTalk {
-        val result = request(network, "conversations/$id")
+    suspend fun talk(way: HomeWay?, id: String): AgentTalk {
+        val result = request(way, "conversations/$id")
         val messages = result.getJSONArray("messages")
         return AgentTalk(id, result.getString("title"), List(messages.length()) { message(messages.getJSONObject(it)) })
     }
 
     /** Returns the id of the conversation. Inside a conversation the service keeps its agent. */
-    suspend fun send(network: Network?, text: String, agent: String, conversation: String?): String =
-        request(network, "messages", JSONObject().put("text", text).put("engine", if (conversation == null) agent else "auto")
+    suspend fun send(way: HomeWay?, text: String, agent: String, conversation: String?): String =
+        request(way, "messages", JSONObject().put("text", text).put("engine", if (conversation == null) agent else "auto")
             .put("conversation", conversation ?: JSONObject.NULL)).getString("conversation")
 
-    suspend fun stop(network: Network?, message: Int) {
-        request(network, "messages/$message/cancel", JSONObject())
+    suspend fun stop(way: HomeWay?, message: Int) {
+        request(way, "messages/$message/cancel", JSONObject())
     }
 
     /** Tells Silent where Firebase reaches this phone. */
-    suspend fun register(network: Network?, token: String) {
-        request(network, "devices/push", JSONObject().put("token", token))
+    suspend fun register(way: HomeWay?, token: String) {
+        request(way, "devices/push", JSONObject().put("token", token))
     }
 
     private fun message(item: JSONObject): AgentMessage {
@@ -210,12 +209,12 @@ internal class AgentApi(private val origin: URI, private val key: DeviceKey, pri
 
     private fun JSONObject.textOr(key: String) = if (isNull(key)) "" else getString(key)
 
-    private suspend fun request(network: Network?, route: String, body: JSONObject? = null) = JSONObject(call(network, route, body))
+    private suspend fun request(way: HomeWay?, route: String, body: JSONObject? = null) = JSONObject(call(way, route, body))
 
-    private suspend fun exchange(network: Network?, route: String, body: JSONObject?, session: String?): String =
+    private suspend fun exchange(way: HomeWay?, route: String, body: JSONObject?, session: String?): String =
         withContext(Dispatchers.IO) {
             val url = origin.resolve("/api/agents/v1/$route").toURL()
-            val connection = (if (network == null) url.openConnection() else network.openConnection(url)) as HttpURLConnection
+            val connection = way?.open(url) ?: url.openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = 3_000
                 connection.readTimeout = 10_000
@@ -247,7 +246,7 @@ internal class AgentApi(private val origin: URI, private val key: DeviceKey, pri
 
 /** The state of the Agents tab. It lives as long as the app, so a draft survives a change of tab. */
 internal class AgentChat(
-    private val api: AgentApi, private val scope: CoroutineScope, val read: ReadChats, private val notices: Notices, private val network: () -> Network?,
+    private val api: AgentApi, private val scope: CoroutineScope, val read: ReadChats, private val notices: Notices, private val way: () -> HomeWay?,
 ) {
     /** What the phone does for notifications about answers. */
     internal interface Notices {
@@ -300,11 +299,11 @@ internal class AgentChat(
         val id = openId
         val before = talk?.takeIf { it.id == id }?.messages?.lastOrNull()?.active == true
         try {
-            val found = id?.let { api.talk(network(), it) }
+            val found = id?.let { api.talk(way(), it) }
             if (openId == id) talk = found
             val working = found?.messages?.lastOrNull()?.active == true
             if (!working || !before) {
-                val list = api.topics(network())
+                val list = api.topics(way())
                 approval = null
                 topics = list
                 read.start(list)
@@ -315,10 +314,10 @@ internal class AgentChat(
                 val busy = list.filter { it.active }
                 if (!chatting) {
                     progress = busy.take(3).mapNotNull { topic ->
-                        api.talk(network(), topic.id).messages.lastOrNull()?.let { topic.id to it }
+                        api.talk(way(), topic.id).messages.lastOrNull()?.let { topic.id to it }
                     }.toMap()
                 }
-                status = api.status(network())
+                status = api.status(way())
                 offline = null
                 register()
                 return if (working) 1_000 else if (busy.isNotEmpty() && !chatting) 2_000 else 15_000
@@ -345,7 +344,7 @@ internal class AgentChat(
         registered = true
         scope.launch {
             try {
-                notices.token()?.let { api.register(network(), it) }
+                notices.token()?.let { api.register(way(), it) }
             } catch (_: IOException) {
                 registered = false
             } catch (_: JSONException) {
@@ -355,8 +354,8 @@ internal class AgentChat(
     }
 
     /** The phone has no way to Silent, so nothing refreshes. */
-    fun waitForHome() {
-        offline = "Connect to home Wi-Fi or the VPN to reach the agents"
+    fun waitForHome(reason: String) {
+        offline = reason
     }
 
     /** Opens a chat over the full window, or a new one without [id]. */
@@ -382,7 +381,7 @@ internal class AgentChat(
         val from = openId
         val here = visit
         act {
-            val id = api.send(network(), text, choice, from)
+            val id = api.send(way(), text, choice, from)
             if (drafts[from]?.trim() == text) drafts.remove(from)
             if (visit == here) {
                 if (draft.trim() == text) draft = ""
@@ -393,7 +392,7 @@ internal class AgentChat(
 
     fun stop() {
         val message = talk?.messages?.lastOrNull()?.takeIf { it.active } ?: return
-        act { api.stop(network(), message.id) }
+        act { api.stop(way(), message.id) }
     }
 
     private fun act(request: suspend () -> Unit) {

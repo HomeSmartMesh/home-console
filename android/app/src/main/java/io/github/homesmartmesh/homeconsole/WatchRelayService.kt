@@ -1,6 +1,5 @@
 package io.github.homesmartmesh.homeconsole
 
-import android.net.ConnectivityManager
 import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.TaskCompletionSource
@@ -10,7 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -42,13 +41,14 @@ class WatchRelayService : WearableListenerService() {
     }
 
     private suspend fun readOfficeLight(): String {
-        val network = if (api.requiresLanPermission) {
-            val manager = getSystemService(ConnectivityManager::class.java)
-            withTimeoutOrNull(1_000) { lanNetworks(manager, api.origin.host).filterNotNull().first() }
+        val way = if (api.requiresLanPermission) {
+            BuiltInTunnel.prepare("${api.origin.host}:${api.origin.port}")
+            // The home Wi-Fi gets its chance first, and the built-in connection needs a moment more.
+            withTimeoutOrNull(4_000) { homeWays(applicationContext, api).filterIsInstance<HomeState.Found>().first().way }
         } else {
             null
         }
-        val light = api.snapshot(network).lightingRooms.firstOrNull { it.id == "office" }
+        val light = api.snapshot(way).lightingRooms.firstOrNull { it.id == "office" }
             ?.lights?.firstOrNull { it.id == "hue:27" }
         val reading = light?.takeIf { it.available }?.on ?: return "unknown"
         val on = reading.value ?: return "unknown"

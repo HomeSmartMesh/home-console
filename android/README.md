@@ -33,6 +33,8 @@ This runs the unit tests and builds the signed release APK. A first build took 1
 
 **Notifications** need `android/app/google-services.json` in the checkout on silent. It belongs to the owner's Firebase project and can be downloaded again in the Firebase console, under the project settings of the Android app. The build works without it, but then the app gets no notifications. The secret key for sending is only in the private folder of `agent-runner` on silent.
 
+**The built-in connection** away from home is a Go library in [tunnel](tunnel), with WireGuard's own Go code. `tunnel/build.sh` tests it and builds it into `app/src/main/jniLibs`, which Git ignores. It needs Go 1.27.5 in `~/android/go` and the Android NDK r30 in `~/android/sdk/ndk/android-ndk-r30`, both unpacked from the official downloads of go.dev and Google. An app built without the library works, but needs Android's VPN away from home.
+
 ### Look at screens without a phone
 
 Silent has no emulator. A temporary Robolectric test can draw the real screens as images. Use a copy of the repository, so that the test and its dependencies never reach Git.

@@ -3,7 +3,6 @@ package io.github.homesmartmesh.homeconsole
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -171,8 +170,11 @@ class MainActivity : ComponentActivity() {
             observation = lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     if (model.api.requiresLanPermission) {
-                        lanNetworks(getSystemService(ConnectivityManager::class.java), model.api.origin.host).collectLatest { network ->
-                            if (network == null) model.waitForLan() else model.observeForeground(network)
+                        homeWays(applicationContext, model.api).collectLatest { state ->
+                            when (state) {
+                                is HomeState.Found -> model.observeForeground(state.way)
+                                is HomeState.Missing -> model.waitForHome(state)
+                            }
                         }
                     } else {
                         model.observeForeground(null)
@@ -371,9 +373,10 @@ private fun ServerStatus(model: DashboardModel, allowed: Boolean, modifier: Modi
     val recent = model.reachable == true && isRecent(model.checkedAt, model.now)
     val label = when {
         !allowed -> "Permission needed"
-        model.needsLan -> "Connect to home Wi-Fi or VPN"
+        model.missing != null -> model.missing?.label.orEmpty()
         model.certificateError -> "Silent certificate error"
         recent -> "Silent online"
+        model.reachable == false && (model.way as? HomeWay.Direct)?.vpn == true -> "No answer through the VPN"
         model.reachable == false -> "Silent unavailable"
         else -> "Checking Silent"
     }

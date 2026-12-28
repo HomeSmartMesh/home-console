@@ -1,6 +1,5 @@
 package io.github.homesmartmesh.homeconsole
 
-import android.net.Network
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -194,12 +193,12 @@ internal class HomeApi(url: String) {
             origin.fragment == null && origin.path in listOf("", "/")) { "Invalid Silent origin" }
     }
 
-    suspend fun health(network: Network?) {
-        request(network, "health").getBoolean("brokerConnected")
+    suspend fun health(way: HomeWay?) {
+        request(way, "health").getBoolean("brokerConnected")
     }
 
-    suspend fun snapshot(network: Network?): DashboardSnapshot {
-        val snapshot = request(network, "state")
+    suspend fun snapshot(way: HomeWay?): DashboardSnapshot {
+        val snapshot = request(way, "state")
         val heating = snapshot.optJSONArray("heatingRooms")
         val rooms = if (heating == null) listOf(snapshot.getJSONObject("heating").room()) else {
             List(heating.length()) { index -> heating.getJSONObject(index).room() }
@@ -300,11 +299,11 @@ internal class HomeApi(url: String) {
         )
     }
 
-    suspend fun roomHistory(network: Network?, id: String): RoomHistory =
-        RoomHistory.parse(request(network, "rooms/$id/history"))
+    suspend fun roomHistory(way: HomeWay?, id: String): RoomHistory =
+        RoomHistory.parse(request(way, "rooms/$id/history"))
 
-    suspend fun socketHistory(network: Network?): SocketHistory {
-        val result = request(network, "sockets/history")
+    suspend fun socketHistory(way: HomeWay?): SocketHistory {
+        val result = request(way, "sockets/history")
         val entries = result.getJSONArray("meters")
         val meters = (0 until entries.length()).associate { index ->
             val item = entries.getJSONObject(index)
@@ -319,9 +318,9 @@ internal class HomeApi(url: String) {
             result.optBoolean("powerDetail"))
     }
 
-    suspend fun socketPower(network: Network?, meter: String): SocketPowerDetail {
+    suspend fun socketPower(way: HomeWay?, meter: String): SocketPowerDetail {
         val id = android.net.Uri.encode(meter)
-        val result = request(network, "sockets/history?period=${SocketPeriod.Day.query}&id=$id")
+        val result = request(way, "sockets/history?period=${SocketPeriod.Day.query}&id=$id")
         if (!result.optBoolean("available")) return SocketPowerDetail(false)
         val offsets = result.getJSONArray("offsets")
         val watts = result.getJSONArray("watts")
@@ -330,9 +329,9 @@ internal class HomeApi(url: String) {
             IntArray(offsets.length()) { offsets.getInt(it) }, DoubleArray(watts.length()) { watts.getDouble(it) })
     }
 
-    suspend fun socketEnergy(network: Network?, meter: String, period: SocketPeriod): SocketEnergyHistory {
+    suspend fun socketEnergy(way: HomeWay?, meter: String, period: SocketPeriod): SocketEnergyHistory {
         val id = android.net.Uri.encode(meter)
-        val result = request(network, "sockets/history?period=${period.query}&id=$id")
+        val result = request(way, "sockets/history?period=${period.query}&id=$id")
         val bars = result.optJSONArray("energyBars")
         return SocketEnergyHistory(result.optBoolean("available"), result.energy("total"),
             List(bars?.length() ?: 0) { index ->
@@ -342,49 +341,49 @@ internal class HomeApi(url: String) {
             })
     }
 
-    suspend fun changeSocket(network: Network?, id: String, on: Boolean): Boolean {
+    suspend fun changeSocket(way: HomeWay?, id: String, on: Boolean): Boolean {
         val body = JSONObject().put("id", id).put("on", on)
-        val results = request(network, "sockets/commands", body).getJSONArray("results")
+        val results = request(way, "sockets/commands", body).getJSONArray("results")
         val reply = results.optJSONObject(0)
         return reply?.optString("id") == id && reply.optString("status") == "confirmed"
     }
 
     suspend fun changeLighting(
-        network: Network?, scope: String, id: String, field: String, value: Any,
+        way: HomeWay?, scope: String, id: String, field: String, value: Any,
     ): Pair<Int, Int> {
         val body = JSONObject().put("scope", scope).put("id", id).put("field", field).put("value", value)
-        val results = request(network, "lighting/commands", body).getJSONArray("results")
+        val results = request(way, "lighting/commands", body).getJSONArray("results")
         val unconfirmed = (0 until results.length()).count {
             results.getJSONObject(it).getString("status") != "confirmed"
         }
         return unconfirmed to results.length()
     }
 
-    suspend fun setHeating(network: Network?, roomId: String?, targetC: Double): Map<String, String> {
+    suspend fun setHeating(way: HomeWay?, roomId: String?, targetC: Double): Map<String, String> {
         val body = JSONObject().put("requestId", UUID.randomUUID().toString())
         if (roomId == null) {
             body.put("scope", "away")
         } else {
             body.put("scope", "room").put("id", roomId).put("valueC", targetC)
         }
-        return heatingResults(network, body)
+        return heatingResults(way, body)
     }
 
     /** Heats the room although a window is open, or ends that override. Heat Cut keeps its own window state. */
-    suspend fun setHeatingOverride(network: Network?, roomId: String, heat: Boolean): Map<String, String> =
-        heatingResults(network, JSONObject().put("requestId", UUID.randomUUID().toString()).put("scope", "mode")
+    suspend fun setHeatingOverride(way: HomeWay?, roomId: String, heat: Boolean): Map<String, String> =
+        heatingResults(way, JSONObject().put("requestId", UUID.randomUUID().toString()).put("scope", "mode")
             .put("id", roomId).put("action", if (heat) "resume" else "pause"))
 
-    private suspend fun heatingResults(network: Network?, body: JSONObject): Map<String, String> {
-        val results = request(network, "heating/commands", body).getJSONArray("results")
+    private suspend fun heatingResults(way: HomeWay?, body: JSONObject): Map<String, String> {
+        val results = request(way, "heating/commands", body).getJSONArray("results")
         return (0 until results.length()).associate {
             val result = results.getJSONObject(it)
             result.getString("id") to result.getString("status")
         }
     }
 
-    suspend fun valveRecovery(network: Network?, roomId: String): ValveRecoveryStatus {
-        val result = request(network, "heating/recovery/$roomId")
+    suspend fun valveRecovery(way: HomeWay?, roomId: String): ValveRecoveryStatus {
+        val result = request(way, "heating/recovery/$roomId")
         return ValveRecoveryStatus(
             result.optBoolean("enabled"), result.optBoolean("observerLive"), result.optBoolean("bridgeHealthy"),
             result.epochOrNull("lastFrameAt"), result.epochOrNull("lastReportAt"), result.epochOrNull("lastDemandAt"),
@@ -394,42 +393,42 @@ internal class HomeApi(url: String) {
         )
     }
 
-    suspend fun valveRecoveryAction(network: Network?, roomId: String, action: String): String =
-        request(network, "heating/recovery", JSONObject().put("id", roomId).put("action", action)).getString("status")
+    suspend fun valveRecoveryAction(way: HomeWay?, roomId: String, action: String): String =
+        request(way, "heating/recovery", JSONObject().put("id", roomId).put("action", action)).getString("status")
 
-    suspend fun serviceDiagnostics(network: Network?): ServiceDiagnostics =
-        ServiceDiagnostics.parse(request(network, "services"))
+    suspend fun serviceDiagnostics(way: HomeWay?): ServiceDiagnostics =
+        ServiceDiagnostics.parse(request(way, "services"))
 
-    suspend fun startParentScan(network: Network?) {
-        request(network, "device-health/scan", JSONObject())
+    suspend fun startParentScan(way: HomeWay?) {
+        request(way, "device-health/scan", JSONObject())
     }
 
-    suspend fun startInterview(network: Network?, deviceId: String) {
-        request(network, "device-health/interview", JSONObject().put("id", deviceId))
+    suspend fun startInterview(way: HomeWay?, deviceId: String) {
+        request(way, "device-health/interview", JSONObject().put("id", deviceId))
     }
 
-    suspend fun startConfigure(network: Network?, deviceId: String) {
-        request(network, "device-health/configure", JSONObject().put("id", deviceId))
+    suspend fun startConfigure(way: HomeWay?, deviceId: String) {
+        request(way, "device-health/configure", JSONObject().put("id", deviceId))
     }
 
-    suspend fun startJoin(network: Network?, routerId: String, deviceId: String?) {
-        request(network, "device-health/join", JSONObject().put("router", routerId).apply {
+    suspend fun startJoin(way: HomeWay?, routerId: String, deviceId: String?) {
+        request(way, "device-health/join", JSONObject().put("router", routerId).apply {
             deviceId?.let { put("id", it) }
         })
     }
 
-    suspend fun closeJoin(network: Network?) {
-        request(network, "device-health/join/close", JSONObject())
+    suspend fun closeJoin(way: HomeWay?) {
+        request(way, "device-health/join/close", JSONObject())
     }
 
-    suspend fun warnings(network: Network?): HomeWarnings = HomeWarnings.parse(request(network, "warnings"))
+    suspend fun warnings(way: HomeWay?): HomeWarnings = HomeWarnings.parse(request(way, "warnings"))
 
-    suspend fun readWarnings(network: Network?, ids: List<Long>) {
-        request(network, "warnings/read", JSONObject().put("ids", JSONArray(ids)))
+    suspend fun readWarnings(way: HomeWay?, ids: List<Long>) {
+        request(way, "warnings/read", JSONObject().put("ids", JSONArray(ids)))
     }
 
-    suspend fun deviceHealth(network: Network?): DeviceHealthSnapshot {
-        val result = request(network, "device-health")
+    suspend fun deviceHealth(way: HomeWay?): DeviceHealthSnapshot {
+        val result = request(way, "device-health")
         return DeviceHealthSnapshot(result.getString("bridge"), result.epochOrNull("parentMapAt"),
             result.textOrNull("parentScan"), result.optJSONObject("interview")?.let {
                 InterviewRun(it.getString("id"), it.getString("status"), it.epochOrNull("startedAt"),
@@ -462,8 +461,8 @@ internal class HomeApi(url: String) {
         }, result.optJSONObject("join")?.let(JoinState::parse))
     }
 
-    suspend fun batteries(network: Network?): BatterySnapshot {
-        val result = request(network, "batteries")
+    suspend fun batteries(way: HomeWay?): BatterySnapshot {
+        val result = request(way, "batteries")
         if (!result.getBoolean("available")) return BatterySnapshot(emptyList(), emptyList(), false)
         val rooms = result.getJSONArray("rooms")
         val devices = result.getJSONArray("devices")
@@ -504,14 +503,13 @@ internal class HomeApi(url: String) {
         )
     }
 
-    suspend fun batteryAction(network: Network?, body: JSONObject): String =
-        request(network, "batteries/changes", body).getString("id")
+    suspend fun batteryAction(way: HomeWay?, body: JSONObject): String =
+        request(way, "batteries/changes", body).getString("id")
 
-    private suspend fun request(network: Network?, route: String, body: JSONObject? = null): JSONObject =
+    private suspend fun request(way: HomeWay?, route: String, body: JSONObject? = null): JSONObject =
         withContext(Dispatchers.IO) {
             val url = origin.resolve("/api/home/v1/$route").toURL()
-            val connection = (if (network == null) url.openConnection() else network.openConnection(url))
-                as HttpURLConnection
+            val connection = way?.open(url) ?: url.openConnection() as HttpURLConnection
             connection.apply {
                 connectTimeout = 3_000
                 readTimeout = when {

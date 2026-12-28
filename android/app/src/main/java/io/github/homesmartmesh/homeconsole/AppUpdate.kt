@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageInstaller
-import android.net.Network
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -149,7 +148,7 @@ internal class AppUpdate(
     private val origin: URI,
     private val scope: CoroutineScope,
     private val settings: SharedPreferences,
-    private val network: () -> Network?,
+    private val way: () -> HomeWay?,
 ) {
     /** The newer version, or null while none is known. */
     var release by mutableStateOf<AppRelease?>(null)
@@ -257,7 +256,7 @@ internal class AppUpdate(
 
     private fun open(file: String, offset: Long, read: (InputStream) -> Unit) {
         val url = origin.resolve("/api/app/v1/$file").toURL()
-        val connection = (network()?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
+        val connection = way()?.open(url) ?: url.openConnection() as HttpURLConnection
         try {
             // Packets get lost on the way home, so this waits longer than the status calls, which soon come again.
             connection.connectTimeout = 15_000
@@ -302,6 +301,7 @@ internal fun AboutScreen(model: DashboardModel) {
     val context = LocalContext.current
     val online = model.reachable == true && isRecent(model.checkedAt, model.now)
     AppUpdateCard(model.update, online)
+    if (TunnelNative.available) TunnelCard(model)
     val installed = remember {
         val at = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))
@@ -311,6 +311,7 @@ internal fun AboutScreen(model: DashboardModel) {
             AboutRow("Version", "${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}")
             AboutRow("Installed", installed)
             AboutRow("Silent", "${model.api.origin.host}, " + if (online) "online" else "not reached")
+            AboutRow("Way to Silent", model.way?.label ?: model.missing?.label ?: "None")
             model.checkedAt?.let { AboutRow("Last reached", age(it, model.now)) }
             AboutRow("Notifications", when {
                 !Answers.available(context) -> "Not in this build"

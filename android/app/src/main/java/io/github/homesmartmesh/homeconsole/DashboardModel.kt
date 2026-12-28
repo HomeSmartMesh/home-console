@@ -2,7 +2,6 @@ package io.github.homesmartmesh.homeconsole
 
 import android.app.Application
 import android.content.Context
-import android.net.Network
 import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -29,7 +28,7 @@ internal data class HeatingEdit(val roomId: String?, val targetC: Double)
 internal class DashboardModel(application: Application) : AndroidViewModel(application) {
     val api = HomeApi(BuildConfig.HOME_API_ORIGIN)
     private val refreshLock = Mutex()
-    private var activeNetwork: Network? = null
+    private var activeWay: HomeWay? = null
     private val agentSettings = application.getSharedPreferences("agents", Context.MODE_PRIVATE)
     val agents = AgentChat(
         AgentApi(api.origin, PhoneKey, "${Build.MANUFACTURER} ${Build.MODEL}"), viewModelScope,
@@ -38,12 +37,17 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
             override suspend fun token() = Answers.token(application)
             override fun seen(chat: String) = Answers.clear(application, chat)
         },
-    ) { activeNetwork }
+    ) { activeWay }
     val update = AppUpdate(application, api.origin, viewModelScope,
-        application.getSharedPreferences("update", Context.MODE_PRIVATE)) { activeNetwork }
+        application.getSharedPreferences("update", Context.MODE_PRIVATE)) { activeWay ?: way } // A download goes on after the app is left.
     var showingAgents by mutableStateOf(false)
     /** The chat of a tapped notification, until the screen has opened it. */
     var notifiedChat by mutableStateOf<String?>(null)
+
+    init {
+        BuiltInTunnel.prepare("${api.origin.host}:${api.origin.port}")
+        BuiltInTunnel.busy = { update.progress != null }
+    }
 
     var lightingPending by mutableStateOf<String?>(null)
         private set
@@ -124,31 +128,37 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
     var now by mutableLongStateOf(epochSeconds())
         private set
 
-    var needsLan by mutableStateOf(false)
+    /** Why there is no way to Silent, or null while there is one. */
+    var missing by mutableStateOf<HomeState.Missing?>(null)
         private set
+    var way by mutableStateOf<HomeWay?>(null)
+        private set
+    val profile = TunnelProfiles.watch(application)
     var certificateError by mutableStateOf(false)
         private set
 
-    fun waitForLan() {
-        activeNetwork = null
-        needsLan = true
-        agents.waitForHome()
+    fun waitForHome(reason: HomeState.Missing) {
+        activeWay = null
+        missing = reason
+        way = null
+        agents.waitForHome(reason.label)
         certificateError = false
         reachable = false
         current = false
     }
 
-    suspend fun observeForeground(network: Network?): Unit = coroutineScope {
-        activeNetwork = network
-        needsLan = false
+    suspend fun observeForeground(way: HomeWay?): Unit = coroutineScope {
+        activeWay = way
+        this@DashboardModel.way = way
+        missing = null
         current = false
-        refreshHealth(network)
+        refreshHealth(way)
         launch {
             snapshotFlow { showingSockets && current }.collectLatest { visible ->
                 if (!visible) return@collectLatest
                 while (true) {
                     val history = try {
-                        api.socketHistory(network)
+                        api.socketHistory(way)
                     } catch (_: IOException) {
                         SocketHistory(false, emptyMap())
                     } catch (_: JSONException) {
@@ -167,7 +177,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
                     return@collectLatest
                 }
                 while (true) {
-                    batteryLock.withLock { refreshBatteries(network) }
+                    batteryLock.withLock { refreshBatteries(way) }
                     delay(30_000)
                 }
             }
@@ -181,7 +191,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
                 .collectLatest { (visible, scanning) ->
                 if (!visible) return@collectLatest
                 while (true) {
-                    refreshDeviceHealth(network)
+                    refreshDeviceHealth(way)
                     delay(if (scanning) 3_000 else 30_000)
                 }
             }
@@ -191,7 +201,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
                 if (!visible) return@collectLatest
                 while (true) {
                     val result = try {
-                        api.warnings(network)
+                        api.warnings(way)
                     } catch (_: IOException) {
                         null
                     } catch (_: JSONException) {
@@ -209,7 +219,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
                 if (!visible) return@collectLatest
                 while (true) {
                     val result = try {
-                        api.serviceDiagnostics(network)
+                        api.serviceDiagnostics(way)
                     } catch (_: IOException) {
                         null
                     } catch (_: JSONException) {
@@ -226,35 +236,35 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
             snapshotFlow { showingAgents }.collectLatest { visible -> if (visible) agents.watch() }
         }
         while (true) {
-            refreshState(network)
+            refreshState(way)
             delay(12_000)
         }
     }
 
     /** Returns whether Silent knows that these were read. */
     suspend fun readWarnings(ids: List<Long>): Boolean {
-        val network = activeNetwork
+        val way = activeWay
         if (!current) return false
         try {
-            api.readWarnings(network, ids)
+            api.readWarnings(way, ids)
         } catch (_: IOException) {
             return false
         } catch (_: JSONException) {
             return false
         }
-        refreshState(network)
+        refreshState(way)
         return true
     }
 
     fun startParentScan() {
         if (parentScanStarting || !current || deviceHealth?.bridge != "online") return
-        val network = activeNetwork
+        val way = activeWay
         parentScanStarting = true
         parentScanError = false
         viewModelScope.launch {
             try {
-                api.startParentScan(network)
-                refreshDeviceHealth(network)
+                api.startParentScan(way)
+                refreshDeviceHealth(way)
             } catch (_: IOException) {
                 parentScanError = true
             } catch (_: JSONException) {
@@ -269,21 +279,21 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
 
     fun closeJoin() = changeJoin { api.closeJoin(it) }
 
-    private fun changeJoin(request: suspend (Network?) -> Unit) {
+    private fun changeJoin(request: suspend (HomeWay?) -> Unit) {
         if (joinBusy || !current) return
-        val network = activeNetwork
+        val way = activeWay
         joinBusy = true
         joinError = false
         viewModelScope.launch {
             try {
-                request(network)
+                request(way)
             } catch (_: IOException) {
                 joinError = true
             } catch (_: JSONException) {
                 joinError = true
             } finally {
                 try {
-                    refreshDeviceHealth(network)
+                    refreshDeviceHealth(way)
                 } finally {
                     joinBusy = false
                 }
@@ -294,13 +304,13 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
     fun startInterview(deviceId: String) {
         if (interviewStarting != null || !current || deviceHealth?.bridge != "online") return
         if (deviceHealth?.interview?.active == true) return
-        val network = activeNetwork
+        val way = activeWay
         interviewStarting = deviceId
         interviewError = null
         viewModelScope.launch {
             try {
-                api.startInterview(network, deviceId)
-                refreshDeviceHealth(network)
+                api.startInterview(way, deviceId)
+                refreshDeviceHealth(way)
             } catch (_: IOException) {
                 interviewError = deviceId
             } catch (_: JSONException) {
@@ -314,13 +324,13 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
     fun startConfigure(deviceId: String) {
         if (configureStarting != null || !current || deviceHealth?.bridge != "online") return
         if (deviceHealth?.configure?.active == true) return
-        val network = activeNetwork
+        val way = activeWay
         configureStarting = deviceId
         configureError = null
         viewModelScope.launch {
             try {
-                api.startConfigure(network, deviceId)
-                refreshDeviceHealth(network)
+                api.startConfigure(way, deviceId)
+                refreshDeviceHealth(way)
             } catch (_: IOException) {
                 configureError = deviceId
             } catch (_: JSONException) {
@@ -331,30 +341,30 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    private suspend fun refreshDeviceHealth(network: Network?) {
+    private suspend fun refreshDeviceHealth(way: HomeWay?) {
         val result = try {
-            api.deviceHealth(network)
+            api.deviceHealth(way)
         } catch (_: IOException) {
             null
         } catch (_: JSONException) {
             null
         }
         currentCoroutineContext().ensureActive()
-        if (activeNetwork != network || !current) return
+        if (activeWay != way || !current) return
         deviceHealthUnavailable = result == null
         if (result != null) deviceHealth = result
     }
 
-    private suspend fun refreshBatteries(network: Network?) {
+    private suspend fun refreshBatteries(way: HomeWay?) {
         val result = try {
-            api.batteries(network)
+            api.batteries(way)
         } catch (_: IOException) {
             null
         } catch (_: JSONException) {
             null
         }
         currentCoroutineContext().ensureActive()
-        if (activeNetwork != network || !current) return
+        if (activeWay != way || !current) return
         batteryFeedCurrent = result?.available == true
         if (batteryFeedCurrent) batteries = result
         if (batteries == null && !batteryFeedCurrent) {
@@ -364,9 +374,9 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
 
     suspend fun submitBatteryAction(body: JSONObject): String = batteryLock.withLock {
         if (!batteryFeedCurrent || !current) throw IOException("Reconnect to Silent to update battery history")
-        val network = activeNetwork
-        val id = api.batteryAction(network, body)
-        refreshBatteries(network)
+        val way = activeWay
+        val id = api.batteryAction(way, body)
+        refreshBatteries(way)
         id
     }
 
@@ -378,7 +388,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
     }
 
     fun pause() {
-        activeNetwork = null
+        activeWay = null
         current = false
         batteryFeedCurrent = false
     }
@@ -387,9 +397,9 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
         if (!current) return@withLock
         val expires = socketPowerFetchedAt[meter] ?: 0L
         if (now < expires) return@withLock
-        val network = activeNetwork
+        val way = activeWay
         val detail = try {
-            api.socketPower(network, meter)
+            api.socketPower(way, meter)
         } catch (_: IOException) {
             SocketPowerDetail(false)
         } catch (_: JSONException) {
@@ -398,7 +408,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
             SocketPowerDetail(false)
         }
         currentCoroutineContext().ensureActive()
-        if (!current || activeNetwork != network) return@withLock
+        if (!current || activeWay != way) return@withLock
         if (detail.available || socketPower[meter]?.available != true) socketPower += meter to detail
         socketPowerFetchedAt[meter] = now + if (detail.available) 60 else 30
     }
@@ -408,16 +418,16 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
         val key = meter to period
         val expires = socketPeriodFetchedAt[key] ?: 0L
         if (now < expires) return@withLock
-        val network = activeNetwork
+        val way = activeWay
         val history = try {
-            api.socketEnergy(network, meter, period)
+            api.socketEnergy(way, meter, period)
         } catch (_: IOException) {
             SocketEnergyHistory(false)
         } catch (_: JSONException) {
             SocketEnergyHistory(false)
         }
         currentCoroutineContext().ensureActive()
-        if (!current || activeNetwork != network) return@withLock
+        if (!current || activeWay != way) return@withLock
         if (history.available || socketPeriods[key]?.available != true) socketPeriods += key to history
         socketPeriodFetchedAt[key] = now + if (history.available) 300 else 30
     }
@@ -425,20 +435,20 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
     fun changeSocket(id: String, on: Boolean) {
         val meter = snapshot?.socketMeters?.firstOrNull { it.id == id } ?: return
         if (!current || socketPending != null || !meter.controllable || !meter.writable) return
-        val network = activeNetwork
+        val way = activeWay
         socketPending = id
         socketFeedback = null
         viewModelScope.launch {
             val failure = "Silent could not confirm the change to ${meter.name}"
             try {
-                if (!api.changeSocket(network, id, on)) socketFeedback = failure
+                if (!api.changeSocket(way, id, on)) socketFeedback = failure
             } catch (_: IOException) {
                 socketFeedback = failure
             } catch (_: JSONException) {
                 socketFeedback = failure
             } finally {
                 try {
-                    if (current && activeNetwork == network) refreshState(network)
+                    if (current && activeWay == way) refreshState(way)
                 } finally {
                     socketPending = null
                 }
@@ -450,12 +460,12 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
 
     fun changeLighting(scope: String, id: String, field: String, value: Any, label: String) {
         if (!current || lightingPending != null) return
-        val network = activeNetwork
+        val way = activeWay
         lightingPending = "Updating $label…"
         lightingFeedback = null
         viewModelScope.launch {
             try {
-                val (unconfirmed, total) = api.changeLighting(network, scope, id, field, value)
+                val (unconfirmed, total) = api.changeLighting(way, scope, id, field, value)
                 lightingFeedback = if (unconfirmed == 0) null
                     else "$unconfirmed of $total lights could not be confirmed"
             } catch (_: IOException) {
@@ -464,7 +474,7 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
                 lightingFeedback = "Silent could not confirm the change"
             } finally {
                 try {
-                    if (current && activeNetwork == network) refreshState(network)
+                    if (current && activeWay == way) refreshState(way)
                 } finally {
                     lightingPending = null
                 }
@@ -472,21 +482,21 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    suspend fun roomHistory(roomId: String) = api.roomHistory(activeNetwork, roomId)
+    suspend fun roomHistory(roomId: String) = api.roomHistory(activeWay, roomId)
 
-    suspend fun valveRecovery(roomId: String) = api.valveRecovery(activeNetwork, roomId)
+    suspend fun valveRecovery(roomId: String) = api.valveRecovery(activeWay, roomId)
 
-    suspend fun valveRecoveryAction(roomId: String, action: String) = api.valveRecoveryAction(activeNetwork, roomId, action)
+    suspend fun valveRecoveryAction(roomId: String, action: String) = api.valveRecoveryAction(activeWay, roomId, action)
 
     fun setHeatingOverride(room: HeatingRoom, heat: Boolean) {
         if (!current || overridePending != null || heatingPending != null) return
-        val network = activeNetwork
+        val way = activeWay
         overridePending = room.id
         heatingFeedback = null
         viewModelScope.launch {
             try {
-                val confirmed = api.setHeatingOverride(network, room.id, heat).values.all { it == "confirmed" }
-                if (current && activeNetwork == network) refreshState(network)
+                val confirmed = api.setHeatingOverride(way, room.id, heat).values.all { it == "confirmed" }
+                if (current && activeWay == way) refreshState(way)
                 if (!confirmed) heatingFeedback = "${room.name} valve has not confirmed yet"
             } catch (_: IOException) {
                 heatingFeedback = "Silent could not confirm the heating change"
@@ -509,18 +519,18 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
             }
             return
         }
-        val network = activeNetwork
+        val way = activeWay
         queuedHeating = requested
         heatingPending = requested
         heatingFeedback = null
         viewModelScope.launch {
             try {
                 delay(180)
-                while (current && activeNetwork == network) {
+                while (current && activeWay == way) {
                     val next = queuedHeating ?: break
                     queuedHeating = null
-                    val results = api.setHeating(network, next.roomId, next.targetC)
-                    if (current && activeNetwork == network) refreshState(network)
+                    val results = api.setHeating(way, next.roomId, next.targetC)
+                    if (current && activeWay == way) refreshState(way)
                     val unconfirmed = results.filterValues { it != "confirmed" }.keys
                     if (unconfirmed.isNotEmpty()) {
                         val rooms = snapshot?.rooms.orEmpty()
@@ -550,9 +560,9 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
         certificateError = false
     }
 
-    private suspend fun refreshHealth(network: Network?) {
+    private suspend fun refreshHealth(way: HomeWay?) {
         try {
-            api.health(network)
+            api.health(way)
             markReachable()
         } catch (error: IOException) {
             currentCoroutineContext().ensureActive()
@@ -564,12 +574,12 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    private suspend fun refreshState(network: Network?) = refreshLock.withLock {
-        if (activeNetwork != network) return@withLock
+    private suspend fun refreshState(way: HomeWay?) = refreshLock.withLock {
+        if (activeWay != way) return@withLock
         try {
-            val state = api.snapshot(network)
+            val state = api.snapshot(way)
             currentCoroutineContext().ensureActive()
-            if (activeNetwork != network) return@withLock
+            if (activeWay != way) return@withLock
             markReachable()
             snapshot = state
             current = true
@@ -577,10 +587,10 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
         } catch (_: IOException) {
             currentCoroutineContext().ensureActive()
             current = false
-            refreshHealth(network)
+            refreshHealth(way)
         } catch (_: JSONException) {
             current = false
-            refreshHealth(network)
+            refreshHealth(way)
         }
     }
 }

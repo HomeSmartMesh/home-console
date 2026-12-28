@@ -44,7 +44,7 @@ internal fun ServicesPreview(model: DashboardModel) {
         when {
             fixture -> Text("This test build uses a local fixture. Silent metrics are available in the LAN-connected build.")
             model.certificateError -> Text("Silent’s HTTPS certificate could not be verified.")
-            model.needsLan -> Text("Connect to home Wi-Fi or VPN to reach Silent.")
+            model.missing != null -> Text("Silent is not reachable. ${model.missing?.label.orEmpty()}.")
             online == false -> Text("The phone could not reach Silent’s Home API.")
             model.serviceDiagnosticsUnavailable -> Text("Service diagnostics could not refresh. Try again after checking the Home API connection.")
             diagnostics?.observedAt == null && online == true -> Text("Collecting service metrics…")
@@ -52,6 +52,8 @@ internal fun ServicesPreview(model: DashboardModel) {
         ServiceDetails(diagnostics, model.now, online, current)
         if (!fixture) {
             Text("Open on Silent", style = MaterialTheme.typography.titleMedium)
+            if (model.way is HomeWay.BuiltIn) Text("These pages open in the browser and need the home Wi-Fi or Android’s VPN.",
+                style = MaterialTheme.typography.bodySmall)
             Surface(color = HomeColors.Card, shape = CardShape, shadowElevation = 1.dp) {
                 Column {
                     Shortcuts.forEachIndexed { index, shortcut ->

@@ -31,4 +31,25 @@ class HomeNetworkTest {
         assertEquals("ethernet", homeNetwork(linkedMapOf("wifi" to wifi, "ethernet" to wifi)))
         assertNull(homeNetwork(emptyMap<String, HomeLink>()))
     }
+
+    @Test
+    fun builtInConnectionStaysOffWhileAVpnIsOn() {
+        assertEquals(HomePlan.Use("vpn"), homePlan(linkedMapOf("wifi" to wifi, "vpn" to homeVpn), online = true, profile = true))
+        assertEquals(HomePlan.Use("vpn"), homePlan(mapOf("vpn" to homeVpn), online = true, profile = true))
+        assertEquals(HomePlan.Use("wifi"), homePlan(linkedMapOf("wifi" to wifi, "vpn" to otherVpn), online = true, profile = true))
+        assertEquals(HomePlan.None(HomeState.Missing.OtherVpn), homePlan(mapOf("vpn" to otherVpn), online = true, profile = true))
+    }
+
+    @Test
+    fun builtInConnectionTakesOverAwayFromHome() {
+        assertEquals(HomePlan.BuiltIn, homePlan(emptyMap<String, HomeLink>(), online = true, profile = true))
+        assertEquals(HomePlan.Try("wifi"), homePlan(mapOf("wifi" to wifi), online = true, profile = true))
+        assertEquals(HomePlan.None(HomeState.Missing.Offline), homePlan(emptyMap<String, HomeLink>(), online = false, profile = true))
+    }
+
+    @Test
+    fun withoutAProfileEverythingIsAsBefore() {
+        assertEquals(HomePlan.Use("wifi"), homePlan(mapOf("wifi" to wifi), online = true, profile = false))
+        assertEquals(HomePlan.None(HomeState.Missing.NotHome), homePlan(emptyMap<String, HomeLink>(), online = true, profile = false))
+    }
 }

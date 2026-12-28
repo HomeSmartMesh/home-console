@@ -36,3 +36,6 @@ google-services.json
 
 # Local discovery captures and scratch files
 .cache/
+
+# The tunnel library, built from android/tunnel
+android/app/src/main/jniLibs/

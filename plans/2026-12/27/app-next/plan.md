@@ -10,22 +10,18 @@ Moved to [its own plan](../in-app-updates/plan.md) on 2026-12-27.
 
 ## Device keys and roles for the whole app
 
-Today only the Agents tab needs an approved phone. The Home API on Silent takes light, heating and socket commands from everyone on the home network and the VPN.
+Today only the Agents tab needs an approved phone. The Home API on Silent takes light, heating and socket commands from everyone on the home network and the VPN. The owner accepts that, decided on 2026-12-28. It is not a gap to close.
 
-- Outcome: every device has its own key with a role, and the owner manages them in one place on Silent. Only `admin` may use the agents. The owner wants this to stay usable, not maximal security.
+- Outcome: the devices that need a key have their own, with a role, and the owner manages them in one place on Silent. Only `admin` may use the agents. The owner wants this to stay usable, not maximal security.
 - What exists: the key and the sign-in of the app (`DeviceKey.kt`, `AgentApi`), and since 2026-12-28 the device list with roles in the [Home API](https://github.com/HomeSmartMesh/home-automation/blob/main/home-api/README.md#devices-and-notifications). It signs devices in below `/api/home/v1/devices/` and, for installed apps, below `/api/agents/v1/devices/`. The Home API also has one shared `HOME_API_WRITE_TOKEN`, which isn't set.
 - Decided by the owner on 2026-12-28: devices, keys and roles are in one place, on the side of the app. SSH stays open and is not a topic of the app.
 - The approval page shows `agent device approve`. The command is now `~/raspi/home-api/devices.py approve`, and the old one only passes it on.
-- To decide: what a `user` may do, and what happens with the web pages and the tablet, which have no key.
+- The web pages and the tablet have no key and need none.
+- To decide: what a `user` may do.
 
 ## The VPN inside the app
 
-Today the separate WireGuard app connects the phone.
-
-- Outcome: away from home the app reaches Silent without another app.
-- Not known yet: the official WireGuard library for Android, and whether the VPN can cover only the Home App. Android runs one VPN at a time, so it would replace another active one.
-- The VPN profile is a secret of the phone. It never goes into the repository or the APK.
-- `LanNetworks.kt` already prefers a VPN that routes to Silent.
+Moved to [its own plan](../../28/built-in-vpn/plan.md) on 2026-12-28.
 
 ## Buttons that use the agents elsewhere in the app
 
