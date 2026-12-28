@@ -2,7 +2,7 @@
 
 | Packet | Owner | Next action |
 | --- | --- | --- |
-| [Reach Silent without starting the VPN](2026-12/28/built-in-vpn/plan.md) | Home Console | The owner updates to 0.21.0, adds the profile on About and tries it away from home |
+| [Reach Silent without starting the VPN](2026-12/28/built-in-vpn/plan.md) | Home Console | The built-in connection works on the phone. Confirm Android's VPN on and off, home Wi-Fi, a foreign Wi-Fi, and an update over mobile data, then close |
 | [Warnings that are read once](2026-12/28/warnings/plan.md) | Home Console and Home Automation | The owner updates to 0.20.0 and sees the dot on Health |
 | [Update the app from inside the app](2026-12/27/in-app-updates/plan.md) | Home Console and Home Automation | The phone shows 0.19.1, which was only on Silent, so the first update worked. Confirm the agent approval and a cancelled update, then close |
 | [Open topics of the Home App](2026-12/27/app-next/plan.md) | Home Console | The owner picks a topic: device keys for the whole app, or agent buttons elsewhere |

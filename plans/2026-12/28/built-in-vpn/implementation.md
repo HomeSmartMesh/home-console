@@ -20,4 +20,5 @@ Status: Open
 | App on Silent | 53 unit tests passed on 2026-12-28, 8 of them new, for the choice of the way and the profile file |
 | Look of the card | Not seen as an image. Maven Central refused the drawing library with too many requests |
 | Release | 0.21.0 (53) built on Silent at `24d45b8` on 2026-12-28, with both test sets passed. Published on Silent and uploaded as `HomeApp.apk`, SHA-256 `540355910e3fd92def280cc63ee998bb518d4fd9ed7aa5c0a2e11648838d0c46`, same signer. The APK grew from 26.4 to 33.2 MB |
-| Phone | Open. The real profile, the router and the switching can only be tried there |
+| Phone, built-in connection | Works with the real profile and router. On 2026-12-28 the owner reported Silent online in 0.21.0 with Android's VPN off, and About showed "Built-in connection". The network the phone was on wasn't named |
+| Phone, still open | Switching to Android's VPN and back, home Wi-Fi without a VPN, a foreign Wi-Fi, and an app update over mobile data |
