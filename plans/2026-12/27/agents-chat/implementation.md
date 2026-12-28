@@ -6,7 +6,7 @@ Status: Closed
 - `ReadChats` keeps on the phone which answers were opened. Chats from before the first start count as read.
 - The tab bar has five tabs. Their labels use their own layout, since the margins of the stock one leave no room on a phone.
 - `DeviceKey.kt` makes the key and the code, `AgentApi` signs in. The version is in the bottom row and on the Services page.
-- `Notifications.kt` gives the phone's Firebase token to the agent service, shows notifications while the app is open and opens the chat of a tapped one. `push.py` in agent-runner sends them.
+- `Notifications.kt` gives the phone's Firebase token to the agent service, shows notifications while the app is open and opens the chat of a tapped one. `notify.py` in home-automation sends them since 2026-12-28, before that agent-runner did.
 - The gateway on Silent serves `/api/agents/v1/` to the home subnet and the VPN, and the agent service checks the phone. See `home-api/README.md` in Home Automation.
 
 ## Checks

@@ -22,10 +22,10 @@ Paths are on Silent, reached with `ssh silent` from home or over the VPN.
 | Versions offered to the app | `~/.local/share/home-app`, served by the gateway at `/api/app/v1/` |
 | JDK, Android SDK, public CA resources | `~/android/jdk`, `~/android/sdk`, `~/android/home-console-res` |
 | Uploaded APK | `HomeApp.apk` in the owner's Google Drive, `Projects/home-automation/home-app` |
-| Home API | `home-api/` in [Home Automation](https://github.com/HomeSmartMesh/home-automation). The live checkout is `~/raspi` |
-| Agent service | `~/apps/agent-runner`, the only checkout. The repository is private, and its [api.md](https://github.com/VectorMind/agent-runner/blob/main/api.md) is the contract. The app uses sign-in, chats, messages, status and `devices/push` |
+| Home API | `home-api/` in [Home Automation](https://github.com/HomeSmartMesh/home-automation). The live checkout is `~/raspi`. It also keeps the [approved devices and sends the notifications](https://github.com/HomeSmartMesh/home-automation/blob/main/home-api/README.md#devices-and-notifications) |
+| Agent service | `~/apps/agent-runner`, the only checkout. The repository is private, and its [api.md](https://github.com/VectorMind/agent-runner/blob/main/api.md) is the contract. The app uses chats, messages and status, and reaches them through the Home API |
 | APK signing key | `~/.android/debug.keystore`, secret |
-| Firebase key for sending | `~/apps/agent-runner/private/firebase-key.json`, secret |
+| Firebase key for sending | `~/.config/home-automation-api/firebase-key.json`, secret |
 | Firebase file of the app | `~/android/home-console/android/app/google-services.json`, ignored by git |
 
 ## First integration

@@ -13,9 +13,10 @@ Moved to [its own plan](../in-app-updates/plan.md) on 2026-12-27.
 Today only the Agents tab needs an approved phone. The Home API on Silent takes light, heating and socket commands from everyone on the home network and the VPN.
 
 - Outcome: every device has its own key with a role, and the owner manages them in one place on Silent. Only `admin` may use the agents. The owner wants this to stay usable, not maximal security.
-- What exists: the key and the sign-in of the app (`DeviceKey.kt`, `AgentApi`), and the device list with roles in [agent-runner](https://github.com/VectorMind/agent-runner/blob/main/api.md). The Home API has one shared `HOME_API_WRITE_TOKEN`, which isn't set.
-- To decide: where the device list lives when two services use it, what a `user` may do, and what happens with the web pages and the tablet, which have no key.
-- The Home API belongs to [Home Automation](https://github.com/HomeSmartMesh/home-automation), so it needs a linked plan there.
+- What exists: the key and the sign-in of the app (`DeviceKey.kt`, `AgentApi`), and since 2026-12-28 the device list with roles in the [Home API](https://github.com/HomeSmartMesh/home-automation/blob/main/home-api/README.md#devices-and-notifications). It signs devices in below `/api/home/v1/devices/` and, for installed apps, below `/api/agents/v1/devices/`. The Home API also has one shared `HOME_API_WRITE_TOKEN`, which isn't set.
+- Decided by the owner on 2026-12-28: devices, keys and roles are in one place, on the side of the app. SSH stays open and is not a topic of the app.
+- The approval page shows `agent device approve`. The command is now `~/raspi/home-api/devices.py approve`, and the old one only passes it on.
+- To decide: what a `user` may do, and what happens with the web pages and the tablet, which have no key.
 
 ## The VPN inside the app
 
