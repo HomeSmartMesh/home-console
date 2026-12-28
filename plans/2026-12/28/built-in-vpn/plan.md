@@ -36,7 +36,7 @@ An answer only counts when it has Silent's own certificate, so another device wi
 
 ## The profile
 
-- **The app uses the phone's existing profile**, as the owner decided on 2026-12-28. The router has only one level of access, so a second profile would not limit anything. A profile of its own stays possible later.
+- **The app uses the phone's existing profile**, as the owner decided on 2026-12-28. The router has only one level of access, so a second profile would not limit anything. The first tests use it. In the coming days the owner makes one profile per device and one for the app, so the app then gets its own.
 - The profile must not be in use on another device at the same time, such as the PC. Then one of the two gets no answers.
 - About gets **Connection away from home** with **Add profile**. It reads the ZIP file that the WireGuard app exports, or a single profile. The app keeps it encrypted with a key from Android's Keystore and leaves it out of backups.
 - The profile is never in the repository, the APK or a chat. The app uses its addresses and keys, and ignores its routes and DNS.
