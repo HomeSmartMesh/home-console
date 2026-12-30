@@ -2,7 +2,8 @@
 
 | Packet | Owner | Next action |
 | --- | --- | --- |
-| [State and next topic of the Home App](2026-12/27/app-next/plan.md) | Home Console | **Start here.** Write the concept for device keys and roles, for the owner to read before any code |
+| [State and next topic of the Home App](2026-12/27/app-next/plan.md) | Home Console | **Start here.** The state of the app and the other open topics |
+| [Device keys and roles](2026-12/30/device-keys-and-roles/plan.md) | Home Console and Home Automation | The concept is written. The owner decides its four questions before any code |
 | [Reach Silent without starting the VPN](2026-12/28/built-in-vpn/plan.md) | Home Console | The built-in connection works on the phone. About shows Android's VPN when it is on. Confirm the way back after switching it off, home Wi-Fi without a VPN, a foreign Wi-Fi, and an update over mobile data, then close |
 | [Warnings that are read once](2026-12/28/warnings/plan.md) | Home Console and Home Automation | On the phone since 0.21.0. The owner confirms the dot on Health, and the first real warning arrives once |
 | [Update the app from inside the app](2026-12/27/in-app-updates/plan.md) | Home Console and Home Automation | The phone shows 0.19.1, which was only on Silent, so the first update worked. The agent approval outlived the updates. Confirm a cancelled update, then close |

@@ -17,26 +17,15 @@ Opened 2026-12-27, when the owner moved the app to a project of its own. [Implem
 
 The owner plans to make one VPN profile per device and one for the app, in the router's pages. The app then needs its new profile: on About, **Remove profile**, then **Add profile**. Until then the app shares a profile with other devices, and two that use it at once interrupt each other.
 
-**Next: device keys and roles.** The owner chose it on 2026-12-28. It starts with a concept for the owner to read, before any code. The other topics below have no order.
+**Next: device keys and roles.** The owner chose it on 2026-12-28. The [concept](../../30/device-keys-and-roles/plan.md) waits for the owner's decisions, before any code. The other topics below have no order.
 
 ## Update the app from inside the app
 
 Moved to [its own plan](../in-app-updates/plan.md) on 2026-12-27.
 
-## Next: device keys and roles for the whole app
+## Device keys and roles for the whole app
 
-The owner said yes to this topic on 2026-12-28. Nothing is written or built for it yet.
-
-Today only the Agents tab needs an approved phone. The Home API on Silent takes light, heating and socket commands from everyone on the home network and the VPN. The owner accepts that, decided on 2026-12-28. It is not a gap to close.
-
-- Outcome: the devices that need a key have their own, with a role, and the owner manages them in one place on Silent. Only `admin` may use the agents. The owner wants this to stay usable, not maximal security.
-- What exists: the key and the sign-in of the app (`DeviceKey.kt`, `AgentApi`), and since 2026-12-28 the device list with roles in the [Home API](https://github.com/HomeSmartMesh/home-automation/blob/main/home-api/README.md#devices-and-notifications). It signs devices in below `/api/home/v1/devices/` and, for installed apps, below `/api/agents/v1/devices/`. The Home API also has one shared `HOME_API_WRITE_TOKEN`, which isn't set.
-- Decided by the owner on 2026-12-28: devices, keys and roles are in one place, on the side of the app. SSH stays open and is not a topic of the app.
-- The approval page shows `agent device approve`. The command is now `~/raspi/home-api/devices.py approve`, and the old one only passes it on.
-- The web pages and the tablet have no key and need none.
-- Why now: the router gives every VPN profile the same access. With roles, Silent can decide what a device may do, whichever way it connects. It also prepares buttons that start agents or switch off a PC.
-- First step: a plan of its own with the concept. It says which actions need a key, what each role may do, how the owner approves and removes a device, and what a lost phone means.
-- To decide by the owner: what a `user` may do, and which actions need a key. Light, heating and sockets stay open on the home network unless the owner changes the decision above.
+Moved to [its own plan](../../30/device-keys-and-roles/plan.md) on 2026-12-30.
 
 ## The VPN inside the app
 

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="508" viewBox="0 0 1040 508" role="img" aria-labelledby="title description">
+  <title id="title">The key leads to the role</title>
+  <desc id="description">Two phones sign in with their own keys. Silent finds each key in its device list and reads the role, admin or user. The admin device gets the home, agents and notifications, the user device gets the home. A device without an approved key has no role and gets the home, as today.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto" viewBox="0 0 6 6">
+      <path d="M1 1L5 3L1 5" fill="none" stroke="#5b6f64" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1038" height="506" rx="18" fill="#f3f5ef" stroke="#d7dfd7"/>
+  <g font-family="system-ui, 'Segoe UI', sans-serif">
+    <text x="36" y="42" font-size="22" font-weight="650" fill="#182c23" text-anchor="start">The key leads to the role</text>
+    <rect x="330" y="66" width="370" height="364" rx="13" fill="#e1ebe0" stroke="#b6cbb9"/>
+    <text x="36" y="90" font-size="14" font-weight="650" fill="#31594a" text-anchor="start">Devices</text>
+    <text x="350" y="92" font-size="14" font-weight="650" fill="#31594a" text-anchor="start">Silent</text>
+    <text x="764" y="90" font-size="14" font-weight="650" fill="#31594a" text-anchor="start">What the device gets</text>
+    <text x="362" y="122" font-size="13" font-weight="650" fill="#405b4c" text-anchor="start">1  Device list</text>
+    <text x="560" y="122" font-size="13" font-weight="650" fill="#405b4c" text-anchor="start">2  Role</text>
+    <rect x="36" y="108" width="220" height="84" rx="10" fill="#fbf1dc" stroke="#d9b56a"/>
+    <text x="54" y="144" font-size="16" font-weight="650" fill="#182c23" text-anchor="start">Phone A</text>
+    <text x="54" y="168" font-size="13" font-weight="400" fill="#405b4c" text-anchor="start">has its own key</text>
+    <path d="M256 156H344" fill="none" stroke="#5b6f64" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <rect x="350" y="134" width="160" height="44" rx="10" fill="#ffffff" stroke="#b6cbb9"/>
+    <text x="430" y="161" font-size="14" font-weight="400" fill="#182c23" text-anchor="middle">Key of phone A</text>
+    <path d="M510 156H550" fill="none" stroke="#5b6f64" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <rect x="556" y="134" width="126" height="44" rx="10" fill="#fbf1dc" stroke="#d9b56a"/>
+    <text x="619" y="161" font-size="15" font-weight="650" fill="#182c23" text-anchor="middle">admin</text>
+    <path d="M682 156H758" fill="none" stroke="#5b6f64" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <rect x="764" y="108" width="240" height="84" rx="10" fill="#fbf1dc" stroke="#d9b56a"/>
+    <text x="782" y="145" font-size="15" font-weight="650" fill="#182c23" text-anchor="start">Home, Agents,</text>
+    <text x="782" y="167" font-size="15" font-weight="650" fill="#182c23" text-anchor="start">notifications</text>
+    <rect x="36" y="216" width="220" height="84" rx="10" fill="#dfeaf3" stroke="#9dbbd2"/>
+    <text x="54" y="252" font-size="16" font-weight="650" fill="#182c23" text-anchor="start">Phone B</text>
+    <text x="54" y="276" font-size="13" font-weight="400" fill="#405b4c" text-anchor="start">has its own key</text>
+    <path d="M256 264H344" fill="none" stroke="#5b6f64" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <rect x="350" y="242" width="160" height="44" rx="10" fill="#ffffff" stroke="#b6cbb9"/>
+    <text x="430" y="269" font-size="14" font-weight="400" fill="#182c23" text-anchor="middle">Key of phone B</text>
+    <path d="M510 264H550" fill="none" stroke="#5b6f64" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <rect x="556" y="242" width="126" height="44" rx="10" fill="#dfeaf3" stroke="#9dbbd2"/>
+    <text x="619" y="269" font-size="15" font-weight="650" fill="#182c23" text-anchor="middle">user</text>
+    <path d="M682 264H758" fill="none" stroke="#5b6f64" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <rect x="764" y="216" width="240" height="84" rx="10" fill="#dfeaf3" stroke="#9dbbd2"/>
+    <text x="782" y="264" font-size="15" font-weight="650" fill="#182c23" text-anchor="start">Home</text>
+    <rect x="36" y="324" width="220" height="84" rx="10" fill="#ecedea" stroke="#bfc5bf"/>
+    <text x="54" y="360" font-size="16" font-weight="650" fill="#182c23" text-anchor="start">No approved key</text>
+    <text x="54" y="384" font-size="13" font-weight="400" fill="#405b4c" text-anchor="start">web page, tablet, new phone</text>
+    <path d="M256 372H344" fill="none" stroke="#5b6f64" stroke-width="1.8" marker-end="url(#arrow)" stroke-dasharray="6 4"/>
+    <rect x="350" y="350" width="160" height="44" rx="10" fill="#ffffff" stroke="#b6cbb9"/>
+    <text x="430" y="377" font-size="14" font-weight="400" fill="#182c23" text-anchor="middle">Not in the list</text>
+    <path d="M510 372H550" fill="none" stroke="#5b6f64" stroke-width="1.8" marker-end="url(#arrow)" stroke-dasharray="6 4"/>
+    <rect x="556" y="350" width="126" height="44" rx="10" fill="#ecedea" stroke="#bfc5bf"/>
+    <text x="619" y="377" font-size="15" font-weight="650" fill="#182c23" text-anchor="middle">no role</text>
+    <path d="M682 372H758" fill="none" stroke="#5b6f64" stroke-width="1.8" marker-end="url(#arrow)" stroke-dasharray="6 4"/>
+    <rect x="764" y="324" width="240" height="84" rx="10" fill="#ecedea" stroke="#bfc5bf"/>
+    <text x="782" y="372" font-size="15" font-weight="650" fill="#182c23" text-anchor="start">Home, as today</text>
+    <text x="36" y="462" font-size="13" font-weight="400" fill="#405b4c" text-anchor="start">Home means Home, Heating, Lights, Sockets, Health, Services, About and app updates.</text>
+    <text x="36" y="484" font-size="13" font-weight="400" fill="#405b4c" text-anchor="start">One list on Silent says what each role gets. The app shows what Silent tells it.</text>
+  </g>
+</svg>
