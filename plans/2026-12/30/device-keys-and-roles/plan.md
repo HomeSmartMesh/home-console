@@ -1,6 +1,6 @@
 # Device keys and roles
 
-Opened 2026-12-30 at the owner's request. This is the concept only. Nothing here is built until the owner agrees. [Status and checks](implementation.md)
+Opened 2026-12-30 at the owner's request. The owner started step 1, closing the Home API, the same day. [Status and checks](implementation.md)
 
 ## The idea
 
@@ -32,7 +32,7 @@ Warnings have one read mark for the whole home, because Silent knows no users. O
 
 A copied key is useless, because there is nothing to copy. The security hardware signs for the app and never gives the key out, not even to the app itself.
 
-| | Today | With this concept |
+| | Up to 0.21.0 | With step 1 |
 | --- | --- | --- |
 | Where the key is made | In Android's Keystore. The app asks for the separate security chip first, then for the protected area of the processor | The same |
 | Can the app export it? | No | No |
@@ -59,9 +59,9 @@ Android calls this [key attestation](https://developer.android.com/privacy-and-s
 
 ## Is this very strong?
 
-**For the app, yes, once this is built. For the home, not yet.** The app is one of several ways in, and the others ask for no key. Checked on 2026-12-30.
+**For the app, yes, once step 1 is switched on. For the home, not yet.** The app is one of several ways in, and the others ask for no key. Checked on 2026-12-30.
 
-![Today only the agents and SSH ask for a key. This concept adds the rest of the app. The web pages, the message broker and the agents' home tool stay open to everything on the home network and the VPN until the second step.](ways-in.svg)
+![Today only the agents and SSH ask for a key. Step 1 adds the rest of the app. The web pages, the message broker and the agents' home tool stay open to everything on the home network and the VPN. Closing them is parked.](ways-in.svg)
 
 | Way in | Today | What closing it affects |
 | --- | --- | --- |
@@ -80,22 +80,24 @@ What stays even then:
 - An `admin` device is as powerful as SSH, because the agents can do anything on Silent.
 - After signing in, the app holds a pass for up to an hour. It stays in the app's memory and is sent only over the encrypted connection.
 
+## Who uses the Home API
+
+The Home API has two entrances. The port decides whether a key is needed, not the address of the caller. The gateway for other devices runs on Silent itself, so everything it passes on looks local, and a header can be forged.
+
+| Entrance | Who | Key |
+| --- | --- | --- |
+| Port 8078, behind the gateway | The Home App with the agents' chat. The watch, through its phone | Needed, except for the sign-in itself |
+| Port 8077, reachable only from inside Silent | The agents, through Home MCP and `monitor/check.py`. The check for warnings every five minutes. The 3D view. The check after an update of the Home API | None |
+
+**Two programs on Silent pass on what other devices ask, without a key:** the 3D view reads the home and switches lights, and Home MCP offers all its tools. Both stay as they are for now, as the owner decided, and are part of the parked steps. Home Webapp doesn't use the Home API. It switches through the message broker.
+
 ## Steps
 
-1. **Lock the app.** The new app version with attested keys and roles comes first. When it runs on the `admin` phone, Silent stops answering without a key.
-2. **Close the other ways in.** A plan of its own in Home Automation, because it touches running services and devices.
-
-## What exists already
-
-| Part | Today | Missing |
-| --- | --- | --- |
-| Key, sign-in, approval with a code | Works since 0.16.0, only for the agents | Use it for every call. Check the hardware certificate |
-| Device list with roles on Silent | Works, with `admin` and `user` | A role must be named when approving. Today it is `admin` when none is given |
-| Services know only the role | The agent service knows only one caller, no devices | |
-| List of what each role gets | Written into the code | One list in the configuration |
-| The app before approval | Shows everything, and the code on the Agents tab | Only the code and the connection to Silent |
-
-The device list holds a name for the device, its model, key, role and the address for notifications. The [Home API](https://github.com/HomeSmartMesh/home-automation/blob/main/home-api/README.md#devices-and-notifications) owns it.
+1. **Close the Home API.** In this order, so that the owner's phone is never locked out:
+   1. The new Home API runs on Silent, and the gateway still uses the entrance without a key. App 0.21.0 keeps working.
+   2. The new app version is installed on the `admin` phone, and its new key is approved.
+   3. **After the owner's go**, the gateway changes to the entrance with a key. App versions up to 0.21.0 get nothing from then on. The way back is the old gateway file.
+2. **Parked, each a later step in Home Automation:** the message broker, the web pages, Home MCP, and a VPN that reaches only the Home API. SSH and the app are then the only two doors. How programs on Silent sign in to each other comes after that.
 
 ## Decisions
 
@@ -106,13 +108,10 @@ Decided by the owner on 2026-12-30:
 - A key belongs to one phone's hardware.
 - SSH is out of scope.
 
-Open:
-
-| | Question | Recommended | Other option |
-| --- | --- | --- | --- |
-| 1 | Are the other ways into the home closed too? | Yes, as step 2, after the app | Leave them open and trust everything on the home network |
-| 2 | When does the second phone get the app? | With the version of step 1 | 0.21.0 now. It would need a new version and an approval soon after |
-| 3 | Where are devices approved and removed? | The existing command on Silent. Then no phone can approve another | A page in the app for `admin` |
+- The Home API stays open to programs on Silent itself, such as agents and services.
+- The other ways into the home are parked. One thing changes at a time.
+- The second phone waits for the version of step 1.
+- Devices are approved and removed with the command on Silent. It happens about once a year, so the app gets no page for it.
 
 ## Not part of this
 
@@ -121,7 +120,7 @@ Open:
 
 ## Exit checks
 
-- The owner has agreed to the concept and the open decisions.
+- Requests from another device to the Home API without a key are refused, also with forged headers, and agents and services on Silent keep working.
 - An app without an approved key shows no data of the home, and Silent refuses it everything except the approval.
 - Silent refuses a key that wasn't made in secure hardware.
 - A `user` phone shows no Agents tab, gets no notification, and Silent refuses it the agents.

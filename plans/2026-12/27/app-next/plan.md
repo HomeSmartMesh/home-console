@@ -17,7 +17,7 @@ Opened 2026-12-27, when the owner moved the app to a project of its own. [Implem
 
 The owner plans to make one VPN profile per device and one for the app, in the router's pages. The app then needs its new profile: on About, **Remove profile**, then **Add profile**. Until then the app shares a profile with other devices, and two that use it at once interrupt each other.
 
-**Next: device keys and roles.** The owner chose it on 2026-12-28. The [concept](../../30/device-keys-and-roles/plan.md) waits for the owner's decisions, before any code. The other topics below have no order.
+**Next: device keys and roles.** The owner chose it on 2026-12-28. The [concept](../../30/device-keys-and-roles/plan.md) is decided, and its first step, closing the Home API, is built. [What is left](../../30/device-keys-and-roles/implementation.md#what-is-left). The other topics below have no order.
 
 ## Update the app from inside the app
 

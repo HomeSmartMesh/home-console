@@ -128,10 +128,15 @@ There is one switch, `HomeSwitch`, used for every on/off item: room lights, ligh
 
 - **About** has the card **Connection away from home** with **Add profile** or **Remove profile**, and the row **Way to Silent**: Home network, Android’s VPN or Built-in connection.
 
+## Approval of the phone
+
+- Until the phone is approved, one page replaces the whole app: its code, the command for Silent with **Copy the command**, a turning mark, and the connection to Silent at the bottom. It gives way by itself after the approval, and comes back when the phone is removed.
+- When Silent refuses the phone, the page says why instead of showing a code.
+
 ## Agents chat
 
 - The tab opens on a landing page: what is left of both subscriptions, then the chats under **Working now**, **Ready to read** and **Earlier**, and one **New chat** button at the bottom. A working chat shows its current step. There are no preset actions.
-- While the phone is not approved, the tab shows its code, the command for Silent and a turning mark instead. It gives way by itself after the approval.
+- The tab is there only when the role of the phone gets the agents.
 - Without a way to Silent, the page and an open chat say why, for example to connect to home Wi-Fi or VPN.
 - A chat fills the whole window, without the tabs and the bottom row. The back arrow at the top left and Android's back both return to the landing page. A job continues meanwhile, and an unsent text is kept.
 - The message box is a rounded card at the bottom with one round button, **Send** or **Stop**. A new chat has the agent choice in it, which opens a sheet with the models and limits.
