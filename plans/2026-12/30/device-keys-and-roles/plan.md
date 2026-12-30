@@ -112,7 +112,7 @@ Decided by the owner on 2026-12-30:
 - The other ways into the home are parked. One thing changes at a time.
 - The VPN stays open as it is for now. The idea for later: a firewall on Silent that accepts only the Home API and SSH from VPN addresses. It would protect Silent, not the other devices at home.
 - The second phone waits for the version of step 1.
-- Devices are approved and removed with the command on Silent. It happens about once a year, so the app gets no page for it.
+- Devices are approved, changed and removed with `agents devices` on Silent, by picking from lists. It happens about once a year, so the app gets no page for it.
 
 ## Not part of this
 

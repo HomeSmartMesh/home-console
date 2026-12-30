@@ -125,9 +125,4 @@ class DeviceAccessTest {
         }
     }
 
-    @Test
-    fun theCommandNamesTheSmallerRole() {
-        assertEquals("~/raspi/home-api/devices.py approve AB --name sm-s926b --role user", approvalCommand("AB", "SM-S926B"))
-        assertEquals("~/raspi/home-api/devices.py approve AB --name phone --role user", approvalCommand("AB", "???"))
-    }
 }

@@ -3,7 +3,6 @@ package io.github.homesmartmesh.homeconsole
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,11 +24,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
-/** The command for Silent. It names the smaller role, so that copying it never gives too much. */
-internal fun approvalCommand(code: String, model: String): String {
-    val name = model.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "phone" }
-    return "~/raspi/home-api/devices.py approve $code --name $name --role user"
-}
+/** Shows lists on Silent, to pick this phone and its role. */
+private const val APPROVAL_COMMAND = "agents devices"
 
 /** All that the app shows until Silent lets this phone in. The page checks by itself and then gives way. */
 @Composable
@@ -49,7 +45,6 @@ internal fun ApprovalScreen(access: Access, online: Boolean, modifier: Modifier,
 
 @Composable
 private fun Code(code: String, online: Boolean) {
-    val command = approvalCommand(code, Build.MODEL)
     val context = LocalContext.current
     HomeCard {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -57,10 +52,10 @@ private fun Code(code: String, online: Boolean) {
             SelectionContainer { Text(code, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace) }
         }
     }
-    Text("Run this on Silent, over SSH. For a phone with the agents and notifications, write admin instead of user.")
-    ExpandedInset { SelectionContainer { Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) } }
+    Text("Run this on Silent, over SSH. Pick the phone with this code, then its role.")
+    ExpandedInset { SelectionContainer { Text(APPROVAL_COMMAND, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) } }
     TextButton(onClick = {
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Home App", command))
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Home App", APPROVAL_COMMAND))
     }) { Text("Copy the command") }
     if (online) Waiting("Waiting for approval") else Text("Silent isn’t reachable, so an approval can’t arrive.", color = HomeColors.Warning)
 }
