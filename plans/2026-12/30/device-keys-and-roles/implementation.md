@@ -1,4 +1,4 @@
-Status: Step 1 is built and tested. The new Home API runs on Silent. The app isn't released, and the gateway isn't switched
+Status: Step 1 is built and tested. The new Home API runs on Silent. App 0.22.0 is released. The gateway isn't switched
 
 # Device keys and roles, implementation and checks
 
@@ -8,12 +8,12 @@ Status: Step 1 is built and tested. The new Home API runs on Silent. The app isn
 | --- | --- |
 | Home API with two entrances, hardware check and `roles.json` | On `main` of Home Automation at `e72c0c1` and running on Silent. [How it works](https://github.com/HomeSmartMesh/home-automation/blob/main/home-api/README.md) |
 | Gateway | Still sends other devices to port 8077, which needs no key. The new file is `home-api/user/silent.Caddyfile` in Home Automation. The installed one is `~/.config/home-automation-api/Caddyfile` on Silent |
-| App | On `main` here, version not raised, not released |
+| App | 0.22.0 (54), built on Silent at `aa6df55`, offered to the installed app and uploaded as `HomeApp.apk` on 2026-12-30. Not confirmed on the phone yet |
 | Owner's phone | Its key from 0.16.0 has no proof of hardware. It keeps working for the agents until the gateway is switched. The list on Silent marks it `old key, approve it again` |
 
 ## What is left
 
-1. Release the app when the owner says so.
+1. The owner updates the phone to 0.22.0.
 2. The app shows a code. Approve it with `--role admin` under a new name, then remove the old entry `phone`.
 3. **Ask the owner**, then install the new gateway file and reload `home-api-gateway.service`. This locks out 0.21.0.
 4. Install the app on the second phone from Drive and approve it with `--role user`.
