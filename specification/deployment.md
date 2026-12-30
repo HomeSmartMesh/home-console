@@ -6,7 +6,7 @@ As of 2026-12-28. The sections below are the record of the first integration on 
 
 | Part | Where |
 | --- | --- |
-| App | 0.22.0 (54), built on Silent and offered to the app on 2026-12-30. The owner's phone had 0.21.0 (53) before. [Build](../android/README.md#build-on-silent) · [Installed builds](https://github.com/VectorMind/electro-context/blob/main/projects/home-automation/phone-test-deployment.md) |
+| App | 0.22.0 (54), built on Silent and installed on the owner's phone on 2026-12-30. [Build](../android/README.md#build-on-silent) · [Installed builds](https://github.com/VectorMind/electro-context/blob/main/projects/home-automation/phone-test-deployment.md) |
 | Home API | `home-api.service` on Silent, from Home Automation. Light, heating and socket commands are enabled. The gateway needs no key yet. [Switching it](../plans/2026-12/30/device-keys-and-roles/implementation.md#what-is-left) |
 | Agents | `agent-runner.service` on Silent, from [agent-runner](https://github.com/VectorMind/agent-runner). Only approved phones |
 | Gateway | `home-api-gateway.service` on Silent, Caddy at `https://10.0.0.91:8443`, for the home network and the VPN |
