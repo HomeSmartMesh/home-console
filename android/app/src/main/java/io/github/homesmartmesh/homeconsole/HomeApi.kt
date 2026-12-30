@@ -1,11 +1,8 @@
 package io.github.homesmartmesh.homeconsole
 
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URI
 import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -181,7 +178,8 @@ internal data class DashboardSnapshot(
     val roomApertures: Map<String, ApertureStatus> = roomContacts.mapValues { apertureStatus(it.value) }
 }
 
-internal class HomeApi(url: String) {
+/** [access] is null only for the local fixture, which knows no devices. */
+internal class HomeApi(url: String, private val access: DeviceAccess?) {
     val origin = URI(url)
     val requiresLanPermission = origin.host != "127.0.0.1"
 
@@ -193,8 +191,13 @@ internal class HomeApi(url: String) {
             origin.fragment == null && origin.path in listOf("", "/")) { "Invalid Silent origin" }
     }
 
+    /** Whether Silent answers. It refuses the question without a key, and that is an answer too. */
     suspend fun health(way: HomeWay?) {
-        request(way, "health").getBoolean("brokerConnected")
+        try {
+            exchange(origin, way, "/api/home/v1/health", null, null, 4_000)
+        } catch (error: SilentRefused) {
+            if (error.status != 401) throw error
+        }
     }
 
     suspend fun snapshot(way: HomeWay?): DashboardSnapshot {
@@ -506,44 +509,16 @@ internal class HomeApi(url: String) {
     suspend fun batteryAction(way: HomeWay?, body: JSONObject): String =
         request(way, "batteries/changes", body).getString("id")
 
-    private suspend fun request(way: HomeWay?, route: String, body: JSONObject? = null): JSONObject =
-        withContext(Dispatchers.IO) {
-            val url = origin.resolve("/api/home/v1/$route").toURL()
-            val connection = way?.open(url) ?: url.openConnection() as HttpURLConnection
-            connection.apply {
-                connectTimeout = 3_000
-                readTimeout = when {
-                    route.startsWith("sockets/history") || route.startsWith("rooms/") -> 19_000
-                    body == null -> 4_000
-                    route == "heating/commands" -> 38_000
-                    else -> 28_000
-                }
-                instanceFollowRedirects = false
-                setRequestProperty("Accept", "application/json")
-            }
-            try {
-                if (body != null) {
-                    connection.requestMethod = "POST"
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    val payload = body.toString().encodeToByteArray()
-                    connection.setFixedLengthStreamingMode(payload.size)
-                    connection.outputStream.use { it.write(payload) }
-                }
-                val status = connection.responseCode
-                if (status != 200) {
-                    if (route == "batteries/changes") {
-                        val errorBody = connection.errorStream?.bufferedReader()?.use { it.readText() }
-                        val message = errorBody?.let { runCatching { JSONObject(it).getString("error") }.getOrNull() }
-                        throw IOException(message ?: "Silent returned HTTP $status")
-                    }
-                    throw IOException("Silent returned HTTP $status")
-                }
-                connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            } finally {
-                connection.disconnect()
-            }
+    private suspend fun request(way: HomeWay?, route: String, body: JSONObject? = null): JSONObject {
+        val patience = when {
+            route.startsWith("sockets/history") || route.startsWith("rooms/") -> 19_000
+            body == null -> 4_000
+            route == "heating/commands" -> 38_000
+            else -> 28_000
         }
+        suspend fun send(session: String?) = JSONObject(exchange(origin, way, "/api/home/v1/$route", body, session, patience))
+        return if (access == null) send(null) else access.signedIn(way) { send(it) }
+    }
 }
 
 private fun JSONObject.epochOrNull(key: String) = if (isNull(key)) null else getDouble(key).toLong()

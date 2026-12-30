@@ -92,13 +92,11 @@ private val BubbleShape = RoundedCornerShape(18.dp)
 
 /** Claude and Codex on Silent: a landing page with the chats, and one chat over the full window. */
 @Composable
-internal fun AgentsScreen(chat: AgentChat, now: Long, modifier: Modifier = Modifier) {
+internal fun AgentsScreen(chat: AgentChat, now: Long, notified: Boolean, modifier: Modifier = Modifier) {
     val landing = rememberLazyListState()
     BackHandler(enabled = chat.chatting) { chat.close() }
-    AskForNotifications(ready = chat.status != null && chat.approval == null)
-    val code = chat.approval
-    if (code != null) ApprovalPage(code, modifier)
-    else if (chat.chatting) ChatPage(chat, now, modifier) else LandingPage(chat, now, landing, modifier)
+    AskForNotifications(ready = notified && chat.status != null)
+    if (chat.chatting) ChatPage(chat, now, modifier) else LandingPage(chat, now, landing, modifier)
 }
 
 /** Android's own question, once the phone may use the agents. Android stops asking after two refusals. */
@@ -127,31 +125,6 @@ private fun IconAction(path: String, label: String, modifier: Modifier = Modifie
 private fun OfflineNote(chat: AgentChat) {
     chat.offline?.let {
         Text(it, Modifier.fillMaxWidth().background(HomeColors.WarningTint, InsetShape).padding(CardPadding), color = HomeColors.Warning)
-    }
-}
-
-/** The phone waits until the owner approves its key on Silent. The page checks by itself and then gives way. */
-@Composable
-private fun ApprovalPage(code: String, modifier: Modifier) {
-    val command = "agent device approve $code"
-    val context = LocalContext.current
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ScreenMargin, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Approve this phone", style = MaterialTheme.typography.headlineSmall)
-        Text("The agents have full access to Silent, so only approved phones may use them. This phone has made its own key, which can't be copied to another one.")
-        HomeCard {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Code of this phone", color = HomeColors.Muted, style = MaterialTheme.typography.bodyMedium)
-                SelectionContainer { Text(code, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace) }
-            }
-        }
-        Text("Run this on Silent, over SSH:")
-        ExpandedInset { SelectionContainer { Text(command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium) } }
-        TextButton(onClick = { copy(context, command) }) { Text("Copy the command") }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Working()
-            Text("Waiting for your approval", color = HomeColors.Muted)
-        }
     }
 }
 

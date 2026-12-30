@@ -2,18 +2,21 @@ package io.github.homesmartmesh.homeconsole
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.PrivateKey
+import java.security.ProviderException
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 
 /** The key that identifies this phone to Silent. */
 internal interface DeviceKey {
-    /** The public half, X.509 DER. */
-    fun public(): ByteArray
+    /** The public half, X.509 DER, or null while there is no key. */
+    fun public(): ByteArray?
+
+    /** Replaces the key. Returns the certificates that prove where it is kept, for this [challenge]. */
+    fun make(challenge: ByteArray): List<ByteArray>
 
     /** ECDSA with SHA-256, DER. */
     fun sign(data: ByteArray): ByteArray
@@ -25,37 +28,45 @@ internal interface DeviceKey {
  */
 internal object PhoneKey : DeviceKey {
     private const val Store = "AndroidKeyStore"
-    private const val Alias = "silent-device"
+    private const val Alias = "silent-phone"
+    /** The key of versions up to 0.21.0, which has no proof. */
+    private const val OldAlias = "silent-device"
+
+    private fun store() = KeyStore.getInstance(Store).apply { load(null) }
 
     @Synchronized
-    override fun public(): ByteArray {
-        val store = KeyStore.getInstance(Store).apply { load(null) }
-        store.getCertificate(Alias)?.let { return it.publicKey.encoded }
-        return try {
-            make(strongBox = true)
-        } catch (_: StrongBoxUnavailableException) {
-            make(strongBox = false)
+    override fun public(): ByteArray? = store().getCertificate(Alias)?.publicKey?.encoded
+
+    @Synchronized
+    override fun make(challenge: ByteArray): List<ByteArray> {
+        store().deleteEntry(OldAlias)
+        try {
+            generate(challenge, strongBox = true)
+        } catch (_: ProviderException) {
+            // No separate security chip, or it can't prove its keys. The protected area of the processor does it too.
+            generate(challenge, strongBox = false)
         }
+        return store().getCertificateChain(Alias).map { it.encoded }
     }
 
     override fun sign(data: ByteArray): ByteArray {
-        val store = KeyStore.getInstance(Store).apply { load(null) }
         return Signature.getInstance("SHA256withECDSA").run {
-            initSign(store.getKey(Alias, null) as PrivateKey)
+            initSign(store().getKey(Alias, null) as PrivateKey)
             update(data)
             sign()
         }
     }
 
-    private fun make(strongBox: Boolean): ByteArray {
+    private fun generate(challenge: ByteArray, strongBox: Boolean) {
         val wanted = KeyGenParameterSpec.Builder(Alias, KeyProperties.PURPOSE_SIGN)
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setIsStrongBoxBacked(strongBox)
+            .setAttestationChallenge(challenge)
             .build()
-        return KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, Store).run {
+        KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, Store).run {
             initialize(wanted)
-            generateKeyPair().public.encoded
+            generateKeyPair()
         }
     }
 }

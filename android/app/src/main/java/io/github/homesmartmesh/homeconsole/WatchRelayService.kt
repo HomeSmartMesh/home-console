@@ -16,7 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class WatchRelayService : WearableListenerService() {
     private val requests = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val api by lazy { HomeApi(BuildConfig.HOME_API_ORIGIN) }
+    private val api by lazy { HomeApi(BuildConfig.HOME_API_ORIGIN, DeviceAccess.of(this)) }
 
     override fun onRequest(nodeId: String, path: String, request: ByteArray): Task<ByteArray>? {
         if (path != "/home-console/v1/office-main/state" || request.isNotEmpty()) return null

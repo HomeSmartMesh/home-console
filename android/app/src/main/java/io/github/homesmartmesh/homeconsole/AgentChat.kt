@@ -4,19 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.URI
-import java.security.GeneralSecurityException
-import java.security.ProviderException
-import java.util.Base64
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONException
@@ -24,8 +16,6 @@ import org.json.JSONObject
 
 /** The agents on Silent. The service is VectorMind/agent-runner, and its api.md describes the calls. */
 internal val AgentNames = linkedMapOf("claude" to "Claude", "codex" to "Codex")
-
-private const val SignInPurpose = "agent-runner sign-in v1"
 
 internal data class AgentLimit(val window: String, val left: Double)
 
@@ -45,11 +35,6 @@ internal data class AgentMessage(
 }
 
 internal data class AgentTalk(val id: String, val title: String, val messages: List<AgentMessage>)
-
-internal class AgentRefused(message: String, val status: Int = 0) : IOException(message)
-
-/** The owner has not approved this phone on Silent yet. */
-internal class NotApproved(val code: String) : IOException("This phone is not approved")
 
 internal fun windowName(minutes: Int): String = when {
     minutes <= 0 -> "Limit"
@@ -115,40 +100,9 @@ internal class ReadChats(saved: String?, private val save: (String) -> Unit) {
     private fun store() = save((listOf("$since") + read.map { "${it.key} ${it.value}" }).joinToString("\n"))
 }
 
-internal class AgentApi(private val origin: URI, private val key: DeviceKey, private val model: String) {
-    private var session: String? = null
-    private val signingIn = Mutex()
-
-    /** The phone proves with a signature that it holds an approved key, and gets a session for an hour. */
-    private suspend fun signIn(way: HomeWay?, expired: String?): String = signingIn.withLock {
-        session?.takeIf { it != expired }?.let { return it }
-        try {
-            val public = withContext(Dispatchers.IO) { key.public() }
-            val hello = JSONObject(exchange(way, "devices/hello", JSONObject()
-                .put("key", Base64.getEncoder().encodeToString(public)).put("model", model), null))
-            if (!hello.getBoolean("approved")) throw NotApproved(deviceCode(public))
-            val nonce = hello.getString("nonce")
-            val signature = withContext(Dispatchers.IO) { key.sign("$SignInPurpose\n$nonce".encodeToByteArray()) }
-            JSONObject(exchange(way, "devices/login", JSONObject()
-                .put("nonce", nonce).put("signature", Base64.getEncoder().encodeToString(signature)), null))
-                .getString("session").also { session = it }
-        } catch (error: GeneralSecurityException) {
-            throw AgentRefused("The key store of this phone failed: ${error.message}")
-        } catch (error: ProviderException) {
-            throw AgentRefused("The key store of this phone failed: ${error.message}")
-        }
-    }
-
-    private suspend fun call(way: HomeWay?, route: String, body: JSONObject? = null): String {
-        val used = session ?: signIn(way, null)
-        return try {
-            exchange(way, route, body, used)
-        } catch (error: AgentRefused) {
-            // A session ends after an hour and when the service restarts. Silent did nothing with a refused call.
-            if (error.status != 401) throw error
-            exchange(way, route, body, signIn(way, used))
-        }
-    }
+internal class AgentApi(private val origin: URI, private val access: DeviceAccess) {
+    private suspend fun call(way: HomeWay?, route: String, body: JSONObject? = null): String =
+        access.signedIn(way) { exchange(origin, way, "/api/agents/v1/$route", body, it, 10_000) }
 
     suspend fun status(way: HomeWay?): AgentStatus {
         val result = request(way, "status")
@@ -210,38 +164,6 @@ internal class AgentApi(private val origin: URI, private val key: DeviceKey, pri
     private fun JSONObject.textOr(key: String) = if (isNull(key)) "" else getString(key)
 
     private suspend fun request(way: HomeWay?, route: String, body: JSONObject? = null) = JSONObject(call(way, route, body))
-
-    private suspend fun exchange(way: HomeWay?, route: String, body: JSONObject?, session: String?): String =
-        withContext(Dispatchers.IO) {
-            val url = origin.resolve("/api/agents/v1/$route").toURL()
-            val connection = way?.open(url) ?: url.openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 3_000
-                connection.readTimeout = 10_000
-                connection.instanceFollowRedirects = false
-                if (session != null) connection.setRequestProperty("Authorization", "Bearer $session")
-                if (body != null) {
-                    connection.requestMethod = "POST"
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    connection.outputStream.use { it.write(body.toString().encodeToByteArray()) }
-                }
-                val status = connection.responseCode
-                if (status !in 200..299) {
-                    // The gateway answers without a text when the phone is neither at home nor on the VPN.
-                    val reason = connection.errorStream?.bufferedReader()?.use { it.readText() }
-                        ?.let { runCatching { JSONObject(it).getString("error") }.getOrNull() }
-                    throw AgentRefused(reason ?: when (status) {
-                        404 -> "The agents answer only on home Wi-Fi or over the VPN"
-                        502, 503, 504 -> "The agent service on Silent is not running"
-                        else -> "Silent returned HTTP $status"
-                    }, status)
-                }
-                connection.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                connection.disconnect()
-            }
-        }
 }
 
 /** The state of the Agents tab. It lives as long as the app, so a draft survives a change of tab. */
@@ -267,9 +189,6 @@ internal class AgentChat(
         private set
     var talk by mutableStateOf<AgentTalk?>(null)
         private set
-    /** The code to approve on Silent, while this phone is not approved. */
-    var approval by mutableStateOf<String?>(null)
-        private set
     /** Why the last refresh failed. */
     var offline by mutableStateOf<String?>(null)
         private set
@@ -286,6 +205,16 @@ internal class AgentChat(
     private var registered = false
     private val drafts = HashMap<String?, String>()
     private val changed = Channel<Unit>(Channel.CONFLATED)
+
+    /** Forgets all chats when this phone may no longer see them. */
+    fun forget() {
+        if (chatting) close()
+        topics = emptyList()
+        progress = emptyMap()
+        status = null
+        talk = null
+        registered = false
+    }
 
     /** Refreshes while the tab is visible: every 1 to 2 seconds during a job on the page, otherwise every 15 seconds. */
     suspend fun watch() {
@@ -304,7 +233,6 @@ internal class AgentChat(
             val working = found?.messages?.lastOrNull()?.active == true
             if (!working || !before) {
                 val list = api.topics(way())
-                approval = null
                 topics = list
                 read.start(list)
                 if (found != null && !working && openId == id) list.find { it.id == id }?.let {
@@ -324,14 +252,8 @@ internal class AgentChat(
             }
             offline = null
             return 1_000
-        } catch (error: NotApproved) {
-            approval = error.code
-            registered = false
-            if (chatting) close()
-            offline = null
-            return 4_000
         } catch (error: IOException) {
-            offline = (error as? AgentRefused)?.message ?: "Silent is not reachable"
+            offline = (error as? SilentRefused)?.message ?: "Silent is not reachable"
         } catch (_: JSONException) {
             offline = "Silent sent an unexpected answer"
         }
@@ -403,7 +325,7 @@ internal class AgentChat(
             try {
                 request()
             } catch (error: IOException) {
-                refused = (error as? AgentRefused ?: error as? NotApproved)?.message ?: "No answer from Silent. Look in the list of chats before sending it again."
+                refused = (error as? SilentRefused ?: error as? NotApproved)?.message ?: "No answer from Silent. Look in the list of chats before sending it again."
             } catch (_: JSONException) {
                 refused = "Silent sent an unexpected answer"
             } finally {

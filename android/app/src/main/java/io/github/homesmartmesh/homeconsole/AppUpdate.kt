@@ -46,6 +46,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
@@ -146,6 +147,7 @@ class InstallReceiver : BroadcastReceiver() {
 internal class AppUpdate(
     private val context: Context,
     private val origin: URI,
+    private val access: DeviceAccess?,
     private val scope: CoroutineScope,
     private val settings: SharedPreferences,
     private val way: () -> HomeWay?,
@@ -171,6 +173,8 @@ internal class AppUpdate(
     var problem by mutableStateOf<String?>(null)
         private set
     private var session = -1
+    /** The sign-in that Silent no longer accepts. */
+    @Volatile private var expired: String? = null
 
     init {
         scope.launch {
@@ -256,8 +260,12 @@ internal class AppUpdate(
 
     private fun open(file: String, offset: Long, read: (InputStream) -> Unit) {
         val url = origin.resolve("/api/app/v1/$file").toURL()
-        val connection = way()?.open(url) ?: url.openConnection() as HttpURLConnection
+        val way = way()
+        // This runs on a thread of its own, which may wait for the sign-in.
+        val session = access?.let { runBlocking { it.session(way, expired) } }
+        val connection = way?.open(url) ?: url.openConnection() as HttpURLConnection
         try {
+            if (session != null) connection.setRequestProperty("Authorization", "Bearer $session")
             // Packets get lost on the way home, so this waits longer than the status calls, which soon come again.
             connection.connectTimeout = 15_000
             connection.readTimeout = 20_000
@@ -265,6 +273,7 @@ internal class AppUpdate(
             connection.useCaches = false
             if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
             val status = connection.responseCode
+            if (status == 401) expired = session // The next attempt signs in again.
             if (status != (if (offset > 0) 206 else 200)) throw IOException("Silent returned HTTP $status")
             connection.inputStream.use(read)
         } finally {
@@ -313,7 +322,9 @@ internal fun AboutScreen(model: DashboardModel) {
             AboutRow("Silent", "${model.api.origin.host}, " + if (online) "online" else "not reached")
             AboutRow("Way to Silent", model.way?.label ?: model.missing?.label ?: "None")
             model.checkedAt?.let { AboutRow("Last reached", age(it, model.now)) }
-            AboutRow("Notifications", when {
+            val access = model.access as? Access.Granted
+            access?.let { AboutRow("Role of this phone", it.role) }
+            if (model.access.may(Access.Notifications)) AboutRow("Notifications", when {
                 !Answers.available(context) -> "Not in this build"
                 Answers.allowed(context) -> "Allowed"
                 else -> "Not allowed"

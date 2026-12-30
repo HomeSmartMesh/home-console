@@ -2,7 +2,6 @@ package io.github.homesmartmesh.homeconsole
 
 import android.app.Application
 import android.content.Context
-import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,19 +25,25 @@ import org.json.JSONObject
 internal data class HeatingEdit(val roomId: String?, val targetC: Double)
 
 internal class DashboardModel(application: Application) : AndroidViewModel(application) {
-    val api = HomeApi(BuildConfig.HOME_API_ORIGIN)
+    /** Null only for the local fixture, which knows no devices. */
+    private val device = if (BuildConfig.HOME_API_ORIGIN.startsWith("https:")) DeviceAccess.of(application) else null
+    val api = HomeApi(BuildConfig.HOME_API_ORIGIN, device)
+    /** What this phone may do. Until it is granted, the app shows only the approval. */
+    var access by mutableStateOf(device?.state?.value
+        ?: Access.Granted("admin", setOf(Access.Home, Access.Agents, Access.Notifications)))
+        private set
     private val refreshLock = Mutex()
     private var activeWay: HomeWay? = null
     private val agentSettings = application.getSharedPreferences("agents", Context.MODE_PRIVATE)
     val agents = AgentChat(
-        AgentApi(api.origin, PhoneKey, "${Build.MANUFACTURER} ${Build.MODEL}"), viewModelScope,
+        AgentApi(api.origin, device ?: DeviceAccess.of(application)), viewModelScope,
         ReadChats(agentSettings.getString("read", null)) { agentSettings.edit().putString("read", it).apply() },
         object : AgentChat.Notices {
-            override suspend fun token() = Answers.token(application)
+            override suspend fun token() = if (access.may(Access.Notifications)) Answers.token(application) else null
             override fun seen(chat: String) = Answers.clear(application, chat)
         },
     ) { activeWay }
-    val update = AppUpdate(application, api.origin, viewModelScope,
+    val update = AppUpdate(application, api.origin, device, viewModelScope,
         application.getSharedPreferences("update", Context.MODE_PRIVATE)) { activeWay ?: way } // A download goes on after the app is left.
     var showingAgents by mutableStateOf(false)
     /** The chat of a tapped notification, until the screen has opened it. */
@@ -136,6 +141,30 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
     val profile = TunnelProfiles.watch(application)
     var certificateError by mutableStateOf(false)
         private set
+
+    // Runs at once on the main thread, so it stands after everything that it clears.
+    init {
+        if (device != null) viewModelScope.launch {
+            device.state.collect {
+                access = it
+                // A phone that lost its approval keeps nothing of the home.
+                if (it !is Access.Granted) forgetHome()
+            }
+        }
+    }
+
+    private fun forgetHome() {
+        current = false
+        snapshot = null
+        batteries = null
+        deviceHealth = null
+        warnings = null
+        serviceDiagnostics = null
+        socketHistory = null
+        socketPeriods = emptyMap()
+        socketPower = emptyMap()
+        agents.forget()
+    }
 
     fun waitForHome(reason: HomeState.Missing) {
         activeWay = null
@@ -237,7 +266,12 @@ internal class DashboardModel(application: Application) : AndroidViewModel(appli
         }
         while (true) {
             refreshState(way)
-            delay(12_000)
+            delay(when (access) {
+                is Access.Waiting -> 4_000
+                // Each attempt makes a new key, and the answer rarely changes.
+                is Access.Refused -> 60_000
+                else -> 12_000
+            })
         }
     }
 

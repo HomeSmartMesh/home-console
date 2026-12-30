@@ -218,7 +218,13 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
     if (!allowed && !accessPromptClosed) {
         LocalAccessDialog(canAsk, onEnable, close = { accessPromptClosed = true })
     }
+    if (!model.access.may(Access.Home)) {
+        ApprovalPage(model, allowed, canAsk, onEnable)
+        return
+    }
     var selected by rememberSaveable { mutableIntStateOf(0) }
+    val agents = model.access.may(Access.Agents)
+    if (!agents && selected == 4) selected = 0
     val roomsScroll = rememberScrollState()
     var toolsScreen by rememberSaveable { mutableStateOf<String?>(null) }
     var healthBatteries by rememberSaveable { mutableStateOf(false) }
@@ -239,7 +245,7 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
         model.showingServices = toolsScreen == "Services"
     }
     LaunchedEffect(model.notifiedChat) {
-        model.notifiedChat?.let {
+        model.notifiedChat?.takeIf { agents }?.let {
             toolsScreen = null
             selected = 4
             model.agents.open(it)
@@ -293,11 +299,11 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                         HomeTab("Heating", RadiatorIcon, selected == 1) { selected = 1 }
                         HomeTab("Lights", BulbIcon, selected == 2) { selected = 2 }
                         HomeTab("Sockets", OutletIcon, selected == 3) { selected = 3 }
-                        HomeTab("Agents", AgentsIcon, selected == 4) { selected = 4 }
+                        if (agents) HomeTab("Agents", AgentsIcon, selected == 4) { selected = 4 }
                     }
                 }
                 if (allowed && selected == 4 && toolsScreen == null) {
-                    AgentsScreen(model.agents, model.now, Modifier.weight(1f))
+                    AgentsScreen(model.agents, model.now, model.access.may(Access.Notifications), Modifier.weight(1f))
                 } else Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                         .padding(horizontal = ScreenMargin, vertical = 8.dp),
@@ -347,6 +353,30 @@ private fun Dashboard(model: DashboardModel, allowed: Boolean, canAsk: Boolean, 
                 }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp, start = 10.dp, end = 10.dp))
+        }
+    }
+}
+
+/** The whole app while this phone is not approved: its code, and what it needs to reach Silent. */
+@Composable
+private fun ApprovalPage(model: DashboardModel, allowed: Boolean, canAsk: Boolean, onEnable: () -> Unit) {
+    SideEffect {
+        model.showingAgents = false
+        Answers.visible = null
+    }
+    Surface(Modifier.fillMaxSize(), color = Screen, contentColor = Ink) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 920.dp).fillMaxSize()) {
+                val online = allowed && model.reachable == true
+                ApprovalScreen(model.access, online, Modifier.weight(1f)) {
+                    if (!allowed) {
+                        Text(localAccessHelp(canAsk), color = Muted)
+                        Button(onClick = onEnable) { Text(localAccessAction(canAsk)) }
+                    }
+                    if (TunnelNative.available) TunnelCard(model)
+                }
+                ServerStatus(model, allowed, Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = ScreenMargin, end = 4.dp))
+            }
         }
     }
 }
